@@ -9,6 +9,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-dvh flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-indigo-700 focus:shadow"
+      >
+        Skip to content
+      </a>
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-3 px-4">
           <Link href="/parties" className="flex items-center gap-2 font-semibold text-slate-900">
@@ -36,7 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28">{children}</main>
+      <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28">{children}</main>
 
       <AppNav />
     </div>

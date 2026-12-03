@@ -62,29 +62,23 @@ export default async function MembersPage({ params }: PageProps) {
           <ul className="mt-2 divide-y divide-slate-100">
             {pending.map((request) => (
               <li key={request.membershipId} className="space-y-2 py-3 first:pt-0 last:pb-0">
-                <div>
-                  <p className="text-sm font-medium text-slate-900">{request.fullName}</p>
-                  <p className="text-xs text-slate-500">@{request.username}</p>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium break-words text-slate-900">
+                    {request.fullName}
+                  </p>
+                  <p className="text-xs break-words text-slate-500">@{request.username}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <form action={approveMemberAction}>
                     <input type="hidden" name="partyId" value={id} />
-                    <input
-                      type="hidden"
-                      name="membershipId"
-                      value={request.membershipId}
-                    />
+                    <input type="hidden" name="membershipId" value={request.membershipId} />
                     <button type="submit" className={smallButtonClass}>
                       Approve
                     </button>
                   </form>
                   <form action={declineMemberAction}>
                     <input type="hidden" name="partyId" value={id} />
-                    <input
-                      type="hidden"
-                      name="membershipId"
-                      value={request.membershipId}
-                    />
+                    <input type="hidden" name="membershipId" value={request.membershipId} />
                     <button type="submit" className={dangerButtonClass}>
                       Decline
                     </button>
@@ -110,22 +104,33 @@ export default async function MembersPage({ params }: PageProps) {
           {members.map((member) => {
             const isSelf = member.userId === user.id;
             const isCreator = member.role === "ORGANIZER";
+            const canToggleRole = isLead && !isSelf && !isCreator;
+
             return (
-              <li key={member.userId} className="flex flex-wrap items-center gap-3 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-slate-900">
-                    {member.fullName}
-                    {isSelf ? <span className="ml-1 text-slate-400">(you)</span> : null}
-                  </p>
-                  <p className="truncate text-xs text-slate-500">@{member.username}</p>
+              <li key={member.userId} className="space-y-2 py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium break-words text-slate-900">
+                      {member.fullName}
+                      {isSelf ? <span className="ml-1 text-slate-400">(you)</span> : null}
+                    </p>
+                    <p className="text-xs break-words text-slate-500">@{member.username}</p>
+                  </div>
+                  <Badge
+                    tone={
+                      isCreator
+                        ? "brand"
+                        : member.role === "CO_ORGANIZER"
+                          ? "warning"
+                          : "neutral"
+                    }
+                  >
+                    {roleLabel(member.role)}
+                  </Badge>
                 </div>
 
-                <Badge tone={isCreator ? "brand" : member.role === "CO_ORGANIZER" ? "warning" : "neutral"}>
-                  {roleLabel(member.role)}
-                </Badge>
-
-                {isLead && !isSelf && !isCreator ? (
-                  <form action={setMemberRoleAction} className="shrink-0">
+                {canToggleRole ? (
+                  <form action={setMemberRoleAction}>
                     <input type="hidden" name="partyId" value={id} />
                     <input type="hidden" name="userId" value={member.userId} />
                     <input
@@ -133,7 +138,10 @@ export default async function MembersPage({ params }: PageProps) {
                       name="role"
                       value={member.role === "CO_ORGANIZER" ? "MEMBER" : "CO_ORGANIZER"}
                     />
-                    <button type="submit" className={secondaryButtonClass}>
+                    <button
+                      type="submit"
+                      className={`${secondaryButtonClass} whitespace-nowrap`}
+                    >
                       {member.role === "CO_ORGANIZER" ? "Make member" : "Make co-organizer"}
                     </button>
                   </form>

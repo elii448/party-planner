@@ -1,36 +1,130 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Party Planner
 
-## Getting Started
+One shared workspace for a small party: invite the group, settle the date and place
+by poll, keep the confirmed details in one place, see every party date on a
+calendar, and run the exchange-gift draw — without a chat thread full of lost polls.
 
-First, run the development server:
+The MVP implements all five delivery milestones from
+[the PRD](.claude/prds/party-planner.prd.md), is mobile-first, and runs as a single
+Next.js app.
+
+## What works today
+
+- **Accounts** — sign up with a full name, username, and password; log in; change
+  your password while signed in (which signs out your other devices).
+- **Parties** — create a party, choose private or public, and for public parties
+  choose open join or approval required. Private parties are reachable only through
+  the invite link. Organizers promote members to co-organizer.
+- **Polls** — exactly one date poll per party, plus any number of place polls and
+  free-topic polls. Members vote (and can change their vote until the poll closes);
+  organizers close a poll to confirm the winner. Ties wait for the organizer to pick.
+- **Confirmed details** — the winning date and place appear on the party for every
+  member.
+- **Calendar** — confirmed party dates in "coming up / past" lists and marked on a
+  month grid.
+- **Date revoting** — reopening the date poll unpins the confirmed date, clears the
+  votes, and starts a new round; the new winner is confirmed when the poll closes.
+- **Roulette** — the organizer runs a gift draw over all active members; each member
+  sees only the name they are buying for. Redrawing replaces the previous draw.
+
+## Stack
+
+Next.js 15 (App Router, server actions) · React 19 · TypeScript (strict) ·
+Tailwind CSS 4 · Prisma 6 · SQLite · Vitest · Playwright.
+
+## Requirements
+
+- Node.js 20.11 or newer (developed on Node 24)
+- pnpm 10
+
+## Run it locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env
+pnpm db:deploy      # create prisma/dev.db from the checked-in migrations
+pnpm db:seed        # optional: demo accounts and a party
+pnpm dev            # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The seed creates `ada`, `grace`, and `alan`, all with the password `party1234`, and a
+private party called "Ada's 30th" with a confirmed date, two open polls, and a gift
+draw. Its invite path is `/join/ada-30th-demo-invite`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Useful scripts:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Dev server with Turbopack |
+| `pnpm build` / `pnpm start` | Production build / serve |
+| `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm lint` | ESLint (Next.js config) |
+| `pnpm test` | Vitest: services and validation against a throwaway SQLite file |
+| `pnpm test:e2e` | Playwright: the full flows at a 390×844 phone viewport |
+| `pnpm db:migrate --name <name>` | Create and apply a migration |
+| `pnpm db:deploy` | Apply committed migrations |
+| `pnpm db:seed` | Reload demo data |
+| `pnpm db:generate` | Regenerate the Prisma client |
 
-## Learn More
+Run the browser suite once with `pnpm exec playwright install chromium`. On a bare
+Linux image where Chromium will not start, `pnpm exec playwright install-deps
+chromium` installs the system libraries it needs.
 
-To learn more about Next.js, take a look at the following resources:
+## Rules the app enforces
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Rule | Behaviour |
+| --- | --- |
+| One date poll per party | Enforced by a SQLite partial unique index plus a service check; create a *place* poll to ask about venues again. |
+| Joining | Private parties: the invite link admits immediately. Public parties: the link honors the join policy (open join, or approval required). |
+| Visibility before joining | Public listings and pending-request pages show the listing fields only — name, host, join policy, confirmed date/place, member count. Details, polls, and members stay members-only. |
+| Roles | The creator can change visibility, join policy, and roles, and can promote co-organizers. Co-organizers create/close polls, review join requests, and run draws. Members vote and view. |
+| Poll completion | Organizers close polls. A unique top count confirms immediately; a tie keeps the poll open until the organizer picks a winner. Closing with zero votes is refused. |
+| Date revoting | Reopening clears the date poll's votes, unpins `confirmedDate`, and increments the round. A confirmed place is untouched. |
+| Gift draw | Covers every active member, never assigns anybody themselves, needs at least two members, and each member can read only their own assignment. Running it again replaces the previous draw atomically. |
+| Access control | Non-members and pending requesters get a **404**, not a 403, so private party names never leak. |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Data notes
 
-## Deploy on Vercel
+- **Dates are strings, not timestamps.** A confirmed date is stored as `YYYY-MM-DD`
+  and rendered as written; there are no times and no time-zone conversion in the MVP.
+- **SQLite for local dev.** Migrations live in `prisma/migrations`; a partial unique
+  index (`poll_one_date_per_party`) is written by hand. To move to Postgres, change
+  the datasource provider, regenerate the migration as a Postgres migration, and set
+  `DATABASE_URL`; the Prisma models need no changes.
+- The dev database file (`prisma/dev.db`) is gitignored.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Security notes
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Passwords are hashed with bcrypt (cost 12); plaintext is never stored or returned.
+  Login compares the entered password against the stored hash and gives one generic
+  failure message.
+- Sessions are opaque 32-byte tokens in an `HttpOnly`, `SameSite=Lax` cookie, `Secure`
+  in production. The database stores only the SHA-256 of the token, and sessions
+  expire after 30 days.
+- Changing a password revokes every other session.
+- Login attempts are rate limited in memory (10 failures per username+IP per five
+  minutes). That is best-effort on a single server, not a distributed limiter.
+
+## Deliberately out of scope (per the PRD)
+
+Forgot password, email verification and SSO, notifications or reminders, maps, party
+chat, photos, payments, calendar sync, native apps, professional planner features,
+and any roulette feature beyond the gift draw. There is also no way to leave or
+delete a party yet — an explicit MVP boundary.
+
+Known trade-offs: sessions do not roll forward on activity, approval requests have no
+notification (organizers see a waiting-request badge), and the app is pull-only by
+design.
+
+## Project layout
+
+```
+src/app/                 routes (auth pages, signed-in pages, API-less server actions)
+src/server/              services: db, auth, access, parties, polls, draw, calendar
+src/server/actions/      server actions, one thin layer per domain
+src/components/          UI primitives, navigation, invite link
+src/lib/                 enums, validation, formatting, calendar grid
+prisma/                  schema, migrations, seed
+test/                    Vitest suites against a temporary SQLite database
+e2e/                     Playwright specs (mobile viewport)
+```

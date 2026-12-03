@@ -22,7 +22,11 @@ export default async function PartiesPage() {
       <PageHeader
         title="Parties"
         description="Your parties, plus public parties you can join."
-        action={<PrimaryLink href="/parties/new">New party</PrimaryLink>}
+        action={
+          <PrimaryLink href="/parties/new" className="shrink-0 whitespace-nowrap">
+            New party
+          </PrimaryLink>
+        }
       />
 
       <section className="space-y-3" aria-labelledby="my-parties-heading">
