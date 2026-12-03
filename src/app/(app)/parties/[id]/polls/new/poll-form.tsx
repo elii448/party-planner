@@ -10,10 +10,9 @@ import {
   secondaryButtonClass,
 } from "@/components/ui";
 import { idleState } from "@/lib/action-state";
+import type { PollType } from "@/lib/enums";
 import { todayIsoDate } from "@/lib/format";
 import { createPollAction } from "@/server/actions/polls";
-
-type PollType = "DATE" | "PLACE" | "OTHER";
 
 const TYPES: Array<{
   value: PollType;
@@ -40,12 +39,18 @@ const TYPES: Array<{
 export function PollForm({
   partyId,
   hasDatePoll,
+  defaultType,
 }: {
   partyId: string;
   hasDatePoll: boolean;
+  defaultType?: PollType;
 }) {
   const [state, formAction] = useActionState(createPollAction, idleState);
-  const [type, setType] = useState<PollType>(hasDatePoll ? "PLACE" : "DATE");
+  const [type, setType] = useState<PollType>(
+    defaultType === "DATE" && hasDatePoll
+      ? "PLACE"
+      : (defaultType ?? (hasDatePoll ? "PLACE" : "DATE")),
+  );
   const [optionCount, setOptionCount] = useState(3);
 
   const isDate = type === "DATE";

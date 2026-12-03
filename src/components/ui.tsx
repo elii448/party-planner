@@ -21,6 +21,9 @@ export const dangerButtonClass =
 export const smallButtonClass =
   "inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50";
 
+export const iconButtonClass =
+  "inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 shadow-xs transition hover:bg-slate-50 hover:text-slate-900";
+
 export const cardClass =
   "rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5";
 

@@ -4,7 +4,14 @@ import { notFound } from "next/navigation";
 
 import { InviteLink } from "@/components/invite-link";
 import { SecondaryLink } from "@/components/link-button";
-import { Badge, Card, DefinitionRow, Notice } from "@/components/ui";
+import {
+  Badge,
+  Card,
+  DefinitionRow,
+  Notice,
+  iconButtonClass,
+  smallButtonClass,
+} from "@/components/ui";
 import { canManageParty, isLeadOrganizer, type PartyRole } from "@/lib/enums";
 import { formatPartyDate } from "@/lib/format";
 import { roleLabel } from "@/lib/labels";
@@ -14,8 +21,27 @@ import {
   listPendingRequests,
 } from "@/server/access";
 import { requireUser } from "@/server/auth";
+import { findDatePoll, findOpenPlacePoll } from "@/server/polls";
 
 export const metadata: Metadata = { title: "Party" };
+
+function PencilIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  );
+}
 
 type PageProps = { params: Promise<{ id: string }> };
 
@@ -53,12 +79,59 @@ export default async function PartyPage({ params }: PageProps) {
   const canManage = canManageParty(role);
   const isLead = isLeadOrganizer(role);
 
-  const [members, pending] = await Promise.all([
+  const [members, pending, datePoll, openPlacePoll] = await Promise.all([
     listPartyMembers(id),
     canManage ? listPendingRequests(id) : Promise.resolve([]),
+    canManage ? findDatePoll(id) : Promise.resolve(null),
+    canManage ? findOpenPlacePoll(id) : Promise.resolve(null),
   ]);
 
   const date = formatPartyDate(party.confirmedDate);
+
+  const datePollPath = datePoll
+    ? `/parties/${id}/polls/${datePoll.id}`
+    : `/parties/${id}/polls/new?type=DATE`;
+  const placePollPath = openPlacePoll
+    ? `/parties/${id}/polls/${openPlacePoll.id}`
+    : `/parties/${id}/polls/new?type=PLACE`;
+
+  const dateAction = !canManage ? null : date ? (
+    <Link
+      href={datePollPath}
+      aria-label="Change date"
+      title="Change date"
+      className={iconButtonClass}
+    >
+      <PencilIcon className="h-4 w-4" />
+    </Link>
+  ) : datePoll ? (
+    <Link href={datePollPath} className={smallButtonClass}>
+      Create date poll
+    </Link>
+  ) : (
+    <Link href={datePollPath} className={smallButtonClass}>
+      Create date poll
+    </Link>
+  );
+
+  const placeAction = !canManage ? null : party.confirmedPlace ? (
+    <Link
+      href={placePollPath}
+      aria-label="Change place"
+      title="Change place"
+      className={iconButtonClass}
+    >
+      <PencilIcon className="h-4 w-4" />
+    </Link>
+  ) : openPlacePoll ? (
+    <Link href={placePollPath} className={smallButtonClass}>
+      View place poll
+    </Link>
+  ) : (
+    <Link href={placePollPath} className={smallButtonClass}>
+      Create place poll
+    </Link>
+  );
 
   return (
     <div className="space-y-6">
@@ -108,12 +181,24 @@ export default async function PartyPage({ params }: PageProps) {
         <h2 className="text-base font-semibold text-slate-900">Confirmed details</h2>
         <dl className="mt-2 divide-y divide-slate-100">
           <DefinitionRow label="Date">
-            {date ?? <span className="font-normal text-slate-500">Not settled yet</span>}
+            <span className="inline-flex max-w-full flex-wrap items-center justify-end gap-2">
+              {date ? (
+                <span className="break-words">{date}</span>
+              ) : canManage ? null : (
+                <span className="font-normal text-slate-500">Not settled yet</span>
+              )}
+              {dateAction}
+            </span>
           </DefinitionRow>
           <DefinitionRow label="Place">
-            {party.confirmedPlace ?? (
-              <span className="font-normal text-slate-500">Not settled yet</span>
-            )}
+            <span className="inline-flex max-w-full flex-wrap items-center justify-end gap-2">
+              {party.confirmedPlace ? (
+                <span className="break-words">{party.confirmedPlace}</span>
+              ) : canManage ? null : (
+                <span className="font-normal text-slate-500">Not settled yet</span>
+              )}
+              {placeAction}
+            </span>
           </DefinitionRow>
         </dl>
       </Card>

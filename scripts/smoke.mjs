@@ -221,15 +221,24 @@ async function main() {
       );
     });
 
-    await step("polls list groups the completed date poll", async () => {
+    await step("polls list shows only active polls", async () => {
       await visit(`${partyPath}/polls`);
       await page.getByRole("heading", { name: "Polls", exact: true }).waitFor();
-      await page.getByText("Completed").waitFor();
-      await page.getByRole("link", { name: /Date poll/ }).waitFor();
+      await page.getByRole("link", { name: /Place poll/ }).waitFor();
+      await page.getByRole("link", { name: /What should everyone bring\?/ }).waitFor();
+      assert(
+        (await page.getByText("Completed").count()) === 0,
+        "completed polls should not be listed",
+      );
+      assert(
+        (await page.getByRole("link", { name: /Date poll/ }).count()) === 0,
+        "the closed date poll should not be listed",
+      );
     });
 
-    await step("closed date poll shows its winner", async () => {
-      await page.getByRole("link", { name: /Date poll/ }).click();
+    await step("confirmed date row opens the settled poll", async () => {
+      await visit(partyPath);
+      await page.getByRole("link", { name: "Change date" }).click();
       await page.waitForURL(/\/polls\/[^/]+$/);
       await page.getByText("This is the party's confirmed date.").waitFor();
       await page.getByText(/Mon, 10 May 2027 · winner/).waitFor();

@@ -16,9 +16,9 @@ Legend: **RSC** = React Server Component, **CC** = client component (`"use clien
 | `/signup` | `src/app/(auth)/signup/page.tsx` | signed-out only | Create account |
 | `/parties` | `src/app/(app)/parties/page.tsx` | `requireUser` | My parties + public parties to join |
 | `/parties/new` | `src/app/(app)/parties/new/page.tsx` | `requireUser` | Create party form |
-| `/parties/[id]` | `src/app/(app)/parties/[id]/page.tsx` | membership, PENDING branch | Overview: details, members, invite link |
-| `/parties/[id]/polls` | `.../polls/page.tsx` | `requireActiveParty` | Poll list, create link (managers) |
-| `/parties/[id]/polls/new` | `.../polls/new/page.tsx` | `requirePartyManager` | Create date/place/other poll |
+| `/parties/[id]` | `src/app/(app)/parties/[id]/page.tsx` | membership, PENDING branch | Overview: confirmed details with row poll actions, members, invite link |
+| `/parties/[id]/polls` | `.../polls/page.tsx` | `requireActiveParty` | Active poll list, create link (managers) |
+| `/parties/[id]/polls/new` | `.../polls/new/page.tsx` | `requirePartyManager` | Create date/place/other poll (`?type=` preselects) |
 | `/parties/[id]/polls/[pollId]` | `.../polls/[pollId]/page.tsx` | `requireActiveParty` | Vote, live results, close/tie/reopen |
 | `/parties/[id]/roulette` | `.../roulette/page.tsx` | `requireActiveParty` | Run draw (managers), see own assignment |
 | `/parties/[id]/members` | `.../members/page.tsx` | `requirePartyManager` | Approve/decline/roles |
@@ -68,7 +68,7 @@ the client beyond its `ActionState`.
 | `src/server/auth.ts` | `hashPassword`, `verifyPassword`, `hashSessionToken`, `issueSession`, `resolveSessionByToken`, `createSession`, `getCurrentSession`, `getCurrentUser`, `requireUser`, `destroySession`, `revokeOtherSessions`, `SESSION_COOKIE`, `SESSION_TTL_MS` | Only file besides `access.ts` that touches Next request APIs |
 | `src/server/access.ts` | `getPartyMembership`, `requireActiveParty`, `requirePartyManager`, `requirePartyLead`, `listPartyMembers`, `listPendingRequests`, `listMyParties`, `listPublicParties`, `findPartyByInviteToken` | The 404-not-403 boundary |
 | `src/server/parties.ts` | `newInviteToken`, `createParty`, `updateParty`, `joinByInviteToken`, `requestToJoinPublicParty`, `approveMembership`, `declineMembership`, `setMemberRole`, `countPendingRequests` | Membership lifecycle |
-| `src/server/polls.ts` | `listPolls`, `getPoll`, `findDatePoll`, `createPoll`, `addOption`, `castVote`, `summarizePoll`, `findUserVote`, `closePoll`, `reopenDatePoll`, `confirmOption` | Tallies + the two transactions |
+| `src/server/polls.ts` | `listPolls`, `getPoll`, `findDatePoll`, `findOpenPlacePoll`, `createPoll`, `addOption`, `castVote`, `summarizePoll`, `findUserVote`, `closePoll`, `reopenDatePoll`, `confirmOption` | Active-poll queries, tallies, and the two transactions |
 | `src/server/draw.ts` | `derangeIds`, `runDraw`, `getDrawSummary`, `getMyAssignment`, `listMyDraws` | `derangeIds` is pure and unit-tested |
 | `src/server/calendar.ts` | `listConfirmedDates` | Confirmed dates across active memberships |
 | `src/server/errors.ts` | `DomainError` | Rule violation, safe to show the user |
@@ -91,7 +91,7 @@ the client beyond its `ActionState`.
 
 | File | Kind | Purpose |
 | --- | --- | --- |
-| `src/components/ui.tsx` | RSC primitives | `cn`, `inputClass`, `labelClass`, `primaryButtonClass`, `secondaryButtonClass`, `dangerButtonClass`, `smallButtonClass`, `cardClass`, `Field`, `TextareaField`, `RadioGroup`, `FormMessage`, `Card`, `PageHeader`, `Badge`, `EmptyState`, `Notice`, `DefinitionRow` |
+| `src/components/ui.tsx` | RSC primitives | `cn`, `inputClass`, `labelClass`, `primaryButtonClass`, `secondaryButtonClass`, `dangerButtonClass`, `smallButtonClass`, `iconButtonClass`, `cardClass`, `Field`, `TextareaField`, `RadioGroup`, `FormMessage`, `Card`, `PageHeader`, `Badge`, `EmptyState`, `Notice`, `DefinitionRow` |
 | `src/components/submit-button.tsx` | CC | `SubmitButton` — `useFormStatus` pending state; `inline` variant for card forms |
 | `src/components/app-nav.tsx` | CC | Fixed bottom nav: Parties / Calendar / Roulettes / Account |
 | `src/components/link-button.tsx` | RSC | `PrimaryLink`, `SecondaryLink` (link styled as a button) |
@@ -139,7 +139,7 @@ the client beyond its `ActionState`.
 | `test/reopen.test.ts` | functional | reopen clears votes/unpins date, place untouched |
 | `e2e/auth.spec.ts` | E2E | sign up → sign out → sign in → change password; validation |
 | `e2e/parties.spec.ts` | E2E | private invite-only join; public approval flow |
-| `e2e/polls.spec.ts` | E2E | date poll settles; tie needs a pick |
+| `e2e/polls.spec.ts` | E2E | row-created date/place polls, active-only list, revote/repoll, tie pick |
 | `e2e/draw.spec.ts` | E2E | organizer draws, member sees only own assignment |
 | `e2e/calendar.spec.ts` | E2E | confirmed date on calendar; reopen unpins it |
 | `e2e/helpers.ts` | support | `signUp`, `createParty`, `uniqueUsername`, `E2E_BASE_URL` |

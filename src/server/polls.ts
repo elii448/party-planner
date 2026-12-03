@@ -1,5 +1,6 @@
 import type { Poll, PollOption, Prisma, User, Vote } from "@prisma/client";
 
+import type { PollStatus } from "@/lib/enums";
 import type { PollInput } from "@/lib/poll-validation";
 
 import { prisma } from "./db";
@@ -16,9 +17,12 @@ const pollInclude = {
   },
 } satisfies Prisma.PollInclude;
 
-export async function listPolls(partyId: string): Promise<PollWithOptions[]> {
+export async function listPolls(
+  partyId: string,
+  status?: PollStatus,
+): Promise<PollWithOptions[]> {
   return prisma.poll.findMany({
-    where: { partyId },
+    where: { partyId, ...(status ? { status } : {}) },
     include: pollInclude,
     orderBy: { createdAt: "asc" },
   });
@@ -45,6 +49,14 @@ async function requirePoll(
 
 export async function findDatePoll(partyId: string) {
   return prisma.poll.findFirst({ where: { partyId, type: "DATE" } });
+}
+
+/** The party page links the Place row to the newest place poll still taking votes. */
+export async function findOpenPlacePoll(partyId: string) {
+  return prisma.poll.findFirst({
+    where: { partyId, type: "PLACE", status: "OPEN" },
+    orderBy: { createdAt: "desc" },
+  });
 }
 
 export async function createPoll(
