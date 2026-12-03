@@ -1,0 +1,148 @@
+// Party Planner data model.
+//
+// SQLite has no native enum type, so every "enum" column is a String that the
+// application narrows with a zod enum in src/lib/enums.ts. Dates that represent
+// a calendar day (not an instant) are stored as 'YYYY-MM-DD' strings so they can
+// never drift across time zones.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  fullName     String
+  username     String   @unique // always stored lowercased
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  sessions   Session[]
+  memberships Membership[]
+  votes      Vote[]
+  polls      Poll[]      @relation("PollCreator")
+  parties    Party[]     @relation("PartyOrganizer")
+  draws      Draw[]      @relation("DrawCreator")
+  given      DrawAssignment[] @relation("AssignmentGiver")
+  received   DrawAssignment[] @relation("AssignmentReceiver")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique // sha256 of the opaque cookie token
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Party {
+  id             String   @id @default(cuid())
+  name           String
+  details        String?
+  visibility     String // PRIVATE | PUBLIC
+  joinPolicy     String   @default("APPROVAL") // OPEN | APPROVAL
+  inviteToken    String   @unique
+  confirmedDate  String? // 'YYYY-MM-DD'
+  confirmedPlace String?
+  organizerId    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organizer   User         @relation("PartyOrganizer", fields: [organizerId], references: [id])
+  memberships Membership[]
+  polls       Poll[]
+  draw        Draw?
+}
+
+model Membership {
+  id        String   @id @default(cuid())
+  partyId   String
+  userId    String
+  role      String   @default("MEMBER") // ORGANIZER | CO_ORGANIZER | MEMBER
+  status    String   @default("ACTIVE") // ACTIVE | PENDING
+  createdAt DateTime @default(now())
+
+  party Party @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([partyId, userId])
+  @@index([userId, status])
+}
+
+model Poll {
+  id                String    @id @default(cuid())
+  partyId           String
+  type              String // DATE | PLACE | OTHER
+  topic             String? // required for OTHER
+  status            String    @default("OPEN") // OPEN | CLOSED
+  round             Int       @default(1) // incremented when a date poll is reopened
+  createdById       String
+  confirmedOptionId String?
+  createdAt         DateTime  @default(now())
+  closedAt          DateTime?
+
+  party     Party        @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  createdBy User         @relation("PollCreator", fields: [createdById], references: [id])
+  options   PollOption[]
+  votes     Vote[]
+
+  @@index([partyId, type])
+}
+
+model PollOption {
+  id       String @id @default(cuid())
+  pollId   String
+  label    String
+  position Int
+
+  poll  Poll   @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes Vote[]
+
+  @@unique([pollId, position])
+}
+
+model Vote {
+  id        String   @id @default(cuid())
+  pollId    String
+  optionId  String
+  userId    String
+  createdAt DateTime @default(now())
+
+  poll   Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, userId])
+}
+
+model Draw {
+  id          String   @id @default(cuid())
+  partyId     String   @unique
+  createdById String
+  createdAt   DateTime @default(now())
+
+  party       Party            @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  createdBy   User             @relation("DrawCreator", fields: [createdById], references: [id])
+  assignments DrawAssignment[]
+}
+
+model DrawAssignment {
+  id         String @id @default(cuid())
+  drawId     String
+  giverId    String
+  receiverId String
+
+  draw     Draw @relation(fields: [drawId], references: [id], onDelete: Cascade)
+  giver    User @relation("AssignmentGiver", fields: [giverId], references: [id], onDelete: Cascade)
+  receiver User @relation("AssignmentReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([drawId, giverId])
+}

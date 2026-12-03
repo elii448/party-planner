@@ -1,0 +1,33 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const PORT = 3100;
+const BASE_URL = `http://127.0.0.1:${PORT}`;
+const DATABASE_URL = "file:/tmp/party-planner-e2e.db";
+
+export default defineConfig({
+  testDir: "./e2e",
+  fullyParallel: false,
+  workers: 1,
+  forbidOnly: Boolean(process.env.CI),
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? "github" : "list",
+  use: {
+    baseURL: BASE_URL,
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+  },
+  projects: [
+    {
+      name: "mobile-chromium",
+      // The MVP must work on a phone; every spec runs at a phone viewport.
+      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
+    },
+  ],
+  webServer: {
+    command:
+      `bash -c 'rm -f /tmp/party-planner-e2e.db && DATABASE_URL=${DATABASE_URL} pnpm exec prisma migrate deploy && DATABASE_URL=${DATABASE_URL} pnpm dev --port ${PORT}'`,
+    url: BASE_URL,
+    reuseExistingServer: !process.env.CI,
+    timeout: 180_000,
+  },
+});
