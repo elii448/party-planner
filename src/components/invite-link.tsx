@@ -23,7 +23,7 @@ export function InviteLink({ token }: { token: string }) {
 
   return (
     <div className="space-y-2">
-      <label htmlFor="invite-link" className="mb-1.5 block text-sm font-medium text-slate-700">
+      <label htmlFor="invite-link" className="mb-1.5 block text-sm font-medium text-ink-muted">
         Invite link
       </label>
       <div className="flex gap-2">
@@ -41,7 +41,7 @@ export function InviteLink({ token }: { token: string }) {
       <p aria-live="polite" className="sr-only">
         {copied ? "Invite link copied" : ""}
       </p>
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-ink-subtle">
         Anyone signed in who opens this link joins the party
         {` (or requests to join, if approval is required).`} Treat it as private to your
         guest list.

@@ -29,7 +29,7 @@ There is no Prettier config; formatting is by hand, matching surrounding code.
 ## 3. Functional and unit tests (Vitest)
 
 ```bash
-pnpm test                       # whole suite: 8 files, 58 tests
+pnpm test                       # whole suite: 9 files, 72 tests
 pnpm test:watch                 # watch mode
 pnpm exec vitest run test/polls.test.ts          # one file
 pnpm exec vitest run -t "reopen"                 # by test name
@@ -40,6 +40,9 @@ pnpm exec vitest run test/polls.test.ts -t "tie" # one test
 
 - `environment: "node"` — no jsdom, no React rendering. These are service and pure-logic
   tests, not component tests.
+- `test/theme.test.ts` is the pattern for a pure test that needs no database: it imports
+  `src/lib/theme.ts` and reads `src/app/globals.css`. One of its cases statically scans
+  `src` for raw palette utilities, so a missed colour token fails `pnpm test`.
 - `DATABASE_URL` is forced to `file:/tmp/party-planner-test.db` by `test/setup.ts` (runs
   in every worker) and again by `test/global-setup.ts`, which deletes the file and runs
   `prisma migrate deploy` once per suite. Nothing touches `prisma/dev.db`.
@@ -86,7 +89,7 @@ Rules of thumb:
 ## 4. End-to-end tests (Playwright)
 
 ```bash
-pnpm test:e2e                        # all 8 specs, serial, ~1.5 min
+pnpm test:e2e                        # all 6 specs (16 tests), serial, ~1.5 min
 pnpm exec playwright test e2e/polls.spec.ts        # one file
 pnpm exec playwright test -g "tie"                 # by title
 pnpm exec playwright test --headed                 # watch it happen
@@ -140,8 +143,9 @@ pnpm smoke --keep-db                         # keep /tmp/party-planner-smoke.db 
 `scripts/smoke.mjs` boots a throwaway server (migrations + `prisma/seed.ts` against
 `/tmp/party-planner-smoke.db`), signs in as `ada`/`party1234`, and visits: login,
 `/parties`, the party, polls, the closed poll, roulette, members, calendar, account,
-roulettes. It fails on a missing element, a console/page error, or any horizontal
-overflow at 390 px. It does **not** mutate data, so it is safe to run against a
+roulettes. The theme switch renders on the header and auth screens it visits, so the
+header must fit at 390 px. It fails on a missing element, a console/page error, or any
+horizontal overflow at 390 px. It does **not** mutate data, so it is safe to run against a
 long-lived local server (it will, however, hit that server's database read-only).
 
 Use it when: you changed a page, a form, or global styling; after `pnpm build`; before

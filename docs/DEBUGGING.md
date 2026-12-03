@@ -172,8 +172,8 @@ Caveats worth knowing before you blame the debugger:
 
 ## Debugging browser code
 
-Client components are only `app-nav`, `submit-button`, `invite-link`, and the `*-form.tsx`
-files — which is why browser debugging rarely matters here. When it does:
+Client components are only `app-nav`, `submit-button`, `invite-link`, `theme-switch`, and
+the `*-form.tsx` files — which is why browser debugging rarely matters here. When it does:
 
 - **Simplest:** open `http://localhost:3000` in Chrome/Edge on Windows and use its DevTools
   (sources are mapped; React DevTools works there). Server-rendered markup is inspectable,

@@ -28,12 +28,12 @@ export default async function NewPollPage({ params, searchParams }: PageProps) {
       <div>
         <Link
           href={`/parties/${id}/polls`}
-          className="text-sm font-medium text-slate-500 hover:text-slate-800"
+          className="text-sm font-medium text-ink-subtle hover:text-ink"
         >
           ← Polls
         </Link>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">New poll</h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink">New poll</h1>
+        <p className="mt-1 text-sm text-ink-muted">
           Members vote, then you close the poll to confirm the winning option.
         </p>
       </div>

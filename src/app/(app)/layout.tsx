@@ -1,39 +1,46 @@
 import Link from "next/link";
 
 import { AppNav } from "@/components/app-nav";
+import { ThemeSwitch } from "@/components/theme-switch";
 import { requireUser } from "@/server/auth";
+import { getTheme } from "@/server/theme";
 import { signOutAction } from "@/server/actions/auth";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  const theme = await getTheme();
 
   return (
     <div className="flex min-h-dvh flex-col">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-indigo-700 focus:shadow"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-brand-text focus:shadow"
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-3 px-4">
-          <Link href="/parties" className="flex items-center gap-2 font-semibold text-slate-900">
+      <header className="sticky top-0 z-10 border-b border-line bg-surface/90 backdrop-blur">
+        <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-2 px-4">
+          <Link
+            href="/parties"
+            className="flex min-w-0 items-center gap-2 font-semibold text-ink"
+          >
             <span
               aria-hidden="true"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-sm text-white"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand text-sm text-on-brand"
             >
               P
             </span>
-            Party Planner
+            <span className="truncate">Party Planner</span>
           </Link>
-          <div className="flex items-center gap-1">
-            <span className="hidden max-w-40 truncate text-sm text-slate-500 sm:block">
+          <div className="flex shrink-0 items-center gap-1">
+            <ThemeSwitch initialTheme={theme} />
+            <span className="hidden max-w-40 truncate text-sm text-ink-subtle sm:block">
               {user.fullName}
             </span>
             <form action={signOutAction}>
               <button
                 type="submit"
-                className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                className="rounded-lg px-2 py-1.5 text-sm font-medium text-ink-muted transition hover:bg-surface-muted hover:text-ink"
               >
                 Sign out
               </button>

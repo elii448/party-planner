@@ -30,17 +30,17 @@ export default async function JoinPage({ params }: PageProps) {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm font-medium text-indigo-600">You are invited</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+        <p className="text-sm font-medium text-brand-text">You are invited</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">
           {party.name}
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-ink-muted">
           Hosted by {party.organizer.fullName}
         </p>
       </div>
 
       <Card>
-        <dl className="divide-y divide-slate-100">
+        <dl className="divide-y divide-line-subtle">
           <DefinitionRow label="Type">
             <Badge tone={party.visibility === "PUBLIC" ? "brand" : "neutral"}>
               {party.visibility === "PUBLIC" ? "Public" : "Private"}
@@ -54,13 +54,13 @@ export default async function JoinPage({ params }: PageProps) {
         </dl>
 
         {party.details ? (
-          <p className="mt-4 text-sm whitespace-pre-line text-slate-700">{party.details}</p>
+          <p className="mt-4 text-sm whitespace-pre-line text-ink-muted">{party.details}</p>
         ) : null}
       </Card>
 
       {membership?.status === "PENDING" ? (
         <Card>
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-ink-muted">
             Your request is already waiting for the organizer to approve it.
           </p>
           <div className="mt-4">
@@ -73,7 +73,7 @@ export default async function JoinPage({ params }: PageProps) {
           <SubmitButton pendingLabel="Joining…">
             {needsApproval ? "Request to join" : "Join party"}
           </SubmitButton>
-          <p className="text-center text-sm text-slate-500">
+          <p className="text-center text-sm text-ink-subtle">
             {needsApproval
               ? "An organizer approves each request."
               : "You can leave later — for now, joining is permanent."}

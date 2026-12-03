@@ -29,8 +29,8 @@ yarn). Ports: 3000 dev · 3100 E2E · 3200 smoke · 5555 Studio · 9229/9230 ins
 | Dev server | `pnpm dev` (http://localhost:3000) |
 | Debug server | `pnpm dev:debug`, then attach to **:9230** (app code); :9229 is the CLI process |
 | Types / lint | `pnpm typecheck` · `pnpm lint` |
-| Functional + unit tests | `pnpm test` (58 tests, ~7 s, throwaway SQLite) |
-| End-to-end | `pnpm test:e2e` (8 specs, ~1.5 min, port 3100, mobile 390×844) |
+| Functional + unit tests | `pnpm test` (72 tests, ~7 s, throwaway SQLite) |
+| End-to-end | `pnpm test:e2e` (16 tests in 6 specs, ~1.5 min, port 3100, mobile 390×844) |
 | Smoke (fresh seeded server) | `pnpm smoke` (13 checks, ~45 s, port 3200) |
 | Breakpoint, no editor | `pnpm debug --break src/server/auth.ts:109 --url /login` (starts the inspector itself) |
 | One E2E spec | `pnpm exec playwright test e2e/polls.spec.ts --headed` |
@@ -50,7 +50,8 @@ yarn). Ports: 3000 dev · 3100 E2E · 3200 smoke · 5555 Studio · 9229/9230 ins
 - **Pure logic:** `src/lib/` — enums, zod schemas, date formatting, calendar math,
   ActionState helpers. Cheap to unit test; keep it free of React/Prisma/next imports.
 - **UI:** primitives in `src/components/ui.tsx`; `"use client"` only for
-  `useActionState`/`useFormStatus`/`usePathname`.
+  `useActionState`/`useFormStatus`/`usePathname` and, deliberately, `theme-switch.tsx`
+  (`useState` + a cookie the browser must write).
 - **No middleware and no API routes.** Each page and each action guards itself.
 
 ## Invariants — break one and it is a bug
@@ -71,6 +72,10 @@ yarn). Ports: 3000 dev · 3100 E2E · 3200 smoke · 5555 Studio · 9229/9230 ins
 9. Enum values live only in `src/lib/enums.ts`; SQLite stores them as strings.
 10. Roles: ORGANIZER (lead: visibility, join policy, roles) ⊃ CO_ORGANIZER (polls, join
     requests, draw) ⊃ MEMBER (vote, view).
+11. Colours use only the `--pp-*` tokens in `src/app/globals.css`; a raw palette utility
+    (`bg-white`, `text-slate-700`) is a bug, and `test/theme.test.ts` fails on it. The
+    palette lives in `globals.css`; the theme names, the cookie and the browser
+    `theme-color` metadata live in `src/lib/theme.ts`.
 
 ## Definition of done
 

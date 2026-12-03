@@ -24,8 +24,10 @@ export default defineConfig({
     },
   ],
   webServer: {
+    // NEXT_DISABLE_DEV_INDICATORS keeps the dev-tools button out of the header,
+    // where it intercepts clicks meant for "Sign out" after a recompile.
     command:
-      `bash -c 'rm -f /tmp/party-planner-e2e.db && DATABASE_URL=${DATABASE_URL} pnpm exec prisma migrate deploy && DATABASE_URL=${DATABASE_URL} pnpm dev --port ${PORT}'`,
+      `bash -c 'rm -f /tmp/party-planner-e2e.db && DATABASE_URL=${DATABASE_URL} pnpm exec prisma migrate deploy && NEXT_DISABLE_DEV_INDICATORS=1 DATABASE_URL=${DATABASE_URL} pnpm dev --port ${PORT}'`,
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,

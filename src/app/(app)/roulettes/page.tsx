@@ -30,25 +30,25 @@ export default async function RoulettesPage() {
             <li key={draw.partyId}>
               <Link
                 href={`/parties/${draw.partyId}/roulette`}
-                className="block rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-indigo-300"
+                className="block rounded-2xl border border-line bg-surface p-4 shadow-xs transition hover:border-brand-soft-line"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <p className="truncate font-semibold text-slate-900">{draw.partyName}</p>
+                  <p className="truncate font-semibold text-ink">{draw.partyName}</p>
                   {draw.drawnAt ? (
                     <Badge tone="neutral">{format(draw.drawnAt, "d MMM yyyy")}</Badge>
                   ) : null}
                 </div>
 
                 {draw.receiverName ? (
-                  <p className="mt-2 text-sm text-slate-700">
+                  <p className="mt-2 text-sm text-ink-muted">
                     You are buying a gift for{" "}
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-semibold text-ink">
                       {draw.receiverName}
                     </span>
                     .
                   </p>
                 ) : (
-                  <p className="mt-2 text-sm text-slate-500">
+                  <p className="mt-2 text-sm text-ink-subtle">
                     You joined after this draw — ask the organizer to run it again.
                   </p>
                 )}

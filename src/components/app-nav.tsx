@@ -99,7 +99,7 @@ export function AppNav() {
   return (
     <nav
       aria-label="Main navigation"
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
     >
       <ul className="mx-auto grid w-full max-w-3xl grid-cols-4">
         {items.map(({ href, label, icon: Icon }) => {
@@ -112,8 +112,8 @@ export function AppNav() {
                 className={cn(
                   "flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-medium transition",
                   active
-                    ? "text-indigo-600"
-                    : "text-slate-500 hover:text-slate-800",
+                    ? "text-brand-text"
+                    : "text-ink-subtle hover:text-ink",
                 )}
               >
                 <Icon className="h-6 w-6" />

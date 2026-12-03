@@ -64,7 +64,7 @@ export default async function CalendarPage({ searchParams }: PageProps) {
           >
             ←
           </Link>
-          <h2 className="text-base font-semibold text-slate-900">{formatMonth(monthKey)}</h2>
+          <h2 className="text-base font-semibold text-ink">{formatMonth(monthKey)}</h2>
           <Link
             href={`/calendar?month=${shiftMonthKey(monthKey, 1)}`}
             className={smallButtonClass}
@@ -78,7 +78,7 @@ export default async function CalendarPage({ searchParams }: PageProps) {
           <p className="mt-2 text-center">
             <Link
               href="/calendar"
-              className="text-sm font-medium text-indigo-600 hover:underline"
+              className="text-sm font-medium text-brand-text hover:underline"
             >
               Back to this month
             </Link>
@@ -95,7 +95,7 @@ export default async function CalendarPage({ searchParams }: PageProps) {
                 <th
                   key={label}
                   scope="col"
-                  className="pb-1 text-center text-xs font-medium text-slate-500"
+                  className="pb-1 text-center text-xs font-medium text-ink-subtle"
                 >
                   {label}
                 </th>
@@ -114,9 +114,9 @@ export default async function CalendarPage({ searchParams }: PageProps) {
                       <div
                         className={cn(
                           "flex aspect-square flex-col items-center justify-center rounded-lg text-sm",
-                          day.inMonth ? "text-slate-700" : "text-slate-300",
-                          marked && "bg-indigo-600 font-semibold text-white",
-                          isToday && !marked && "ring-2 ring-indigo-300",
+                          day.inMonth ? "text-ink-muted" : "text-ink-subtle/55",
+                          marked && "bg-brand font-semibold text-on-brand",
+                          isToday && !marked && "ring-2 ring-focus",
                         )}
                         title={
                           marked
@@ -128,7 +128,7 @@ export default async function CalendarPage({ searchParams }: PageProps) {
                         {marked ? (
                           <span
                             aria-hidden="true"
-                            className="mt-0.5 h-1 w-1 rounded-full bg-white"
+                            className="mt-0.5 h-1 w-1 rounded-full bg-on-brand"
                           />
                         ) : null}
                         {marked ? (
@@ -145,22 +145,22 @@ export default async function CalendarPage({ searchParams }: PageProps) {
           </tbody>
         </table>
 
-        <div className="mt-4 border-t border-slate-100 pt-3">
-          <h3 className="text-sm font-semibold text-slate-900">
+        <div className="mt-4 border-t border-line-subtle pt-3">
+          <h3 className="text-sm font-semibold text-ink">
             Confirmed in {formatMonth(monthKey)}
           </h3>
           {monthEntries.length === 0 ? (
-            <p className="mt-1 text-sm text-slate-500">Nothing confirmed this month.</p>
+            <p className="mt-1 text-sm text-ink-subtle">Nothing confirmed this month.</p>
           ) : (
             <ul className="mt-2 space-y-2">
               {monthEntries.map((entry) => (
                 <li key={entry.partyId}>
                   <Link
                     href={`/parties/${entry.partyId}`}
-                    className="flex items-baseline justify-between gap-3 rounded-lg px-1 py-1 text-sm hover:bg-slate-50"
+                    className="flex items-baseline justify-between gap-3 rounded-lg px-1 py-1 text-sm hover:bg-surface-muted"
                   >
-                    <span className="font-medium text-slate-900">{entry.partyName}</span>
-                    <span className="shrink-0 text-slate-500">
+                    <span className="font-medium text-ink">{entry.partyName}</span>
+                    <span className="shrink-0 text-ink-subtle">
                       {formatPartyDate(entry.date)}
                     </span>
                   </Link>
@@ -175,7 +175,7 @@ export default async function CalendarPage({ searchParams }: PageProps) {
         <section className="space-y-3" aria-labelledby="upcoming-heading">
           <h2
             id="upcoming-heading"
-            className="text-sm font-semibold tracking-wide text-slate-500 uppercase"
+            className="text-sm font-semibold tracking-wide text-ink-subtle uppercase"
           >
             Coming up
           </h2>
@@ -184,10 +184,10 @@ export default async function CalendarPage({ searchParams }: PageProps) {
               <li key={entry.partyId}>
                 <Link
                   href={`/parties/${entry.partyId}`}
-                  className="flex items-baseline justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-xs hover:border-indigo-300"
+                  className="flex items-baseline justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm shadow-xs hover:border-brand-soft-line"
                 >
-                  <span className="font-medium text-slate-900">{entry.partyName}</span>
-                  <span className="shrink-0 font-medium text-slate-700">
+                  <span className="font-medium text-ink">{entry.partyName}</span>
+                  <span className="shrink-0 font-medium text-ink-muted">
                     {formatPartyDate(entry.date)}
                   </span>
                 </Link>
@@ -201,7 +201,7 @@ export default async function CalendarPage({ searchParams }: PageProps) {
         <section className="space-y-3" aria-labelledby="past-heading">
           <h2
             id="past-heading"
-            className="text-sm font-semibold tracking-wide text-slate-500 uppercase"
+            className="text-sm font-semibold tracking-wide text-ink-subtle uppercase"
           >
             Past
           </h2>
@@ -210,9 +210,9 @@ export default async function CalendarPage({ searchParams }: PageProps) {
               <li key={entry.partyId}>
                 <Link
                   href={`/parties/${entry.partyId}`}
-                  className="flex items-baseline justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600 shadow-xs hover:border-indigo-300"
+                  className="flex items-baseline justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-muted shadow-xs hover:border-brand-soft-line"
                 >
-                  <span className="font-medium text-slate-800">{entry.partyName}</span>
+                  <span className="font-medium text-ink">{entry.partyName}</span>
                   <span className="shrink-0">{formatPartyDate(entry.date)}</span>
                 </Link>
               </li>

@@ -56,12 +56,12 @@ export default async function PartyPage({ params }: PageProps) {
   if (membership.status !== "ACTIVE") {
     return (
       <div className="space-y-6">
-        <Link href="/parties" className="text-sm font-medium text-slate-500 hover:text-slate-800">
+        <Link href="/parties" className="text-sm font-medium text-ink-subtle hover:text-ink">
           ← All parties
         </Link>
         <Card>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{party.name}</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">{party.name}</h1>
+          <p className="mt-1 text-sm text-ink-muted">
             Hosted by {party.organizer.fullName}
           </p>
           <div className="mt-4">
@@ -136,12 +136,12 @@ export default async function PartyPage({ params }: PageProps) {
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/parties" className="text-sm font-medium text-slate-500 hover:text-slate-800">
+        <Link href="/parties" className="text-sm font-medium text-ink-subtle hover:text-ink">
           ← All parties
         </Link>
 
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{party.name}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">{party.name}</h1>
           <Badge tone={party.visibility === "PUBLIC" ? "brand" : "neutral"}>
             {party.visibility === "PUBLIC" ? "Public" : "Private"}
           </Badge>
@@ -153,7 +153,7 @@ export default async function PartyPage({ params }: PageProps) {
           {role === "CO_ORGANIZER" ? <Badge tone="warning">Co-organizer</Badge> : null}
         </div>
 
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-ink-muted">
           Organized by {party.organizer.fullName} · {members.length}{" "}
           {members.length === 1 ? "member" : "members"}
         </p>
@@ -165,7 +165,7 @@ export default async function PartyPage({ params }: PageProps) {
             <SecondaryLink href={`/parties/${id}/members`}>
               Members
               {pending.length > 0 ? (
-                <span className="ml-1 rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700">
+                <span className="ml-1 rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger-fg">
                   {pending.length} waiting
                 </span>
               ) : null}
@@ -178,14 +178,14 @@ export default async function PartyPage({ params }: PageProps) {
       </div>
 
       <Card>
-        <h2 className="text-base font-semibold text-slate-900">Confirmed details</h2>
-        <dl className="mt-2 divide-y divide-slate-100">
+        <h2 className="text-base font-semibold text-ink">Confirmed details</h2>
+        <dl className="mt-2 divide-y divide-line-subtle">
           <DefinitionRow label="Date">
             <span className="inline-flex max-w-full flex-wrap items-center justify-end gap-2">
               {date ? (
                 <span className="break-words">{date}</span>
               ) : canManage ? null : (
-                <span className="font-normal text-slate-500">Not settled yet</span>
+                <span className="font-normal text-ink-subtle">Not settled yet</span>
               )}
               {dateAction}
             </span>
@@ -195,7 +195,7 @@ export default async function PartyPage({ params }: PageProps) {
               {party.confirmedPlace ? (
                 <span className="break-words">{party.confirmedPlace}</span>
               ) : canManage ? null : (
-                <span className="font-normal text-slate-500">Not settled yet</span>
+                <span className="font-normal text-ink-subtle">Not settled yet</span>
               )}
               {placeAction}
             </span>
@@ -204,11 +204,11 @@ export default async function PartyPage({ params }: PageProps) {
       </Card>
 
       <Card>
-        <h2 className="text-base font-semibold text-slate-900">Party details</h2>
+        <h2 className="text-base font-semibold text-ink">Party details</h2>
         {party.details ? (
-          <p className="mt-2 text-sm whitespace-pre-line text-slate-700">{party.details}</p>
+          <p className="mt-2 text-sm whitespace-pre-line text-ink-muted">{party.details}</p>
         ) : (
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-ink-subtle">
             No details yet.
             {isLead ? " Add them from Settings." : ""}
           </p>
@@ -217,8 +217,8 @@ export default async function PartyPage({ params }: PageProps) {
 
       {canManage ? (
         <Card>
-          <h2 className="text-base font-semibold text-slate-900">Invite people</h2>
-          <p className="mt-1 mb-4 text-sm text-slate-600">
+          <h2 className="text-base font-semibold text-ink">Invite people</h2>
+          <p className="mt-1 mb-4 text-sm text-ink-muted">
             {party.visibility === "PRIVATE"
               ? "This party is private: the link is the only way in."
               : "This link respects the party's join policy."}
@@ -229,28 +229,28 @@ export default async function PartyPage({ params }: PageProps) {
 
       <Card>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-slate-900">Members</h2>
+          <h2 className="text-base font-semibold text-ink">Members</h2>
           {canManage ? (
             <Link
               href={`/parties/${id}/members`}
-              className="text-sm font-medium text-indigo-600 hover:underline"
+              className="text-sm font-medium text-brand-text hover:underline"
             >
               Manage
             </Link>
           ) : null}
         </div>
 
-        <ul className="mt-2 divide-y divide-slate-100">
+        <ul className="mt-2 divide-y divide-line-subtle">
           {members.map((member) => (
             <li key={member.userId} className="flex items-center justify-between gap-3 py-2.5">
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-slate-900">
+                <p className="truncate text-sm font-medium text-ink">
                   {member.fullName}
                   {member.userId === user.id ? (
-                    <span className="ml-1 text-slate-400">(you)</span>
+                    <span className="ml-1 text-ink-subtle">(you)</span>
                   ) : null}
                 </p>
-                <p className="truncate text-xs text-slate-500">@{member.username}</p>
+                <p className="truncate text-xs text-ink-subtle">@{member.username}</p>
               </div>
               <Badge tone={member.role === "MEMBER" ? "neutral" : "warning"}>
                 {roleLabel(member.role)}

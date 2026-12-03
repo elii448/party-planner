@@ -37,14 +37,14 @@ export default async function PollsPage({ params }: PageProps) {
       <li key={poll.id}>
         <Link
           href={`/parties/${id}/polls/${poll.id}`}
-          className="block rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-indigo-300 hover:shadow-sm"
+          className="block rounded-2xl border border-line bg-surface p-4 shadow-xs transition hover:border-brand-soft-line hover:shadow-sm"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="truncate font-semibold text-slate-900">
+              <p className="truncate font-semibold text-ink">
                 {pollTitle(poll.type, poll.topic, poll.round)}
               </p>
-              <p className="mt-0.5 text-sm text-slate-500">
+              <p className="mt-0.5 text-sm text-ink-subtle">
                 {summary.options.length} options
                 {canManage
                   ? ` · ${summary.totalVotes} ${summary.totalVotes === 1 ? "vote" : "votes"}`
@@ -54,7 +54,7 @@ export default async function PollsPage({ params }: PageProps) {
             <Badge tone="success">Open</Badge>
           </div>
           {myVote ? (
-            <p className="mt-2 text-sm text-slate-600">You voted.</p>
+            <p className="mt-2 text-sm text-ink-muted">You voted.</p>
           ) : null}
         </Link>
       </li>
@@ -66,7 +66,7 @@ export default async function PollsPage({ params }: PageProps) {
       <div>
         <Link
           href={`/parties/${id}`}
-          className="text-sm font-medium text-slate-500 hover:text-slate-800"
+          className="text-sm font-medium text-ink-subtle hover:text-ink"
         >
           ← {access.party.name}
         </Link>
@@ -97,7 +97,7 @@ export default async function PollsPage({ params }: PageProps) {
 
       {needsVote.length > 0 ? (
         <section className="space-y-3" aria-labelledby="needs-vote-heading">
-          <h2 id="needs-vote-heading" className="text-sm font-semibold tracking-wide text-slate-500 uppercase">
+          <h2 id="needs-vote-heading" className="text-sm font-semibold tracking-wide text-ink-subtle uppercase">
             Waiting for your vote
           </h2>
           <ul className="space-y-3">{needsVote.map(renderPoll)}</ul>
@@ -106,7 +106,7 @@ export default async function PollsPage({ params }: PageProps) {
 
       {voted.length > 0 ? (
         <section className="space-y-3" aria-labelledby="voted-heading">
-          <h2 id="voted-heading" className="text-sm font-semibold tracking-wide text-slate-500 uppercase">
+          <h2 id="voted-heading" className="text-sm font-semibold tracking-wide text-ink-subtle uppercase">
             Open · you voted
           </h2>
           <ul className="space-y-3">{voted.map(renderPoll)}</ul>
@@ -115,8 +115,8 @@ export default async function PollsPage({ params }: PageProps) {
 
       {canManage ? (
         <Card>
-          <h2 className="text-base font-semibold text-slate-900">How polls settle things</h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
+          <h2 className="text-base font-semibold text-ink">How polls settle things</h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink-muted">
             <li>Closing a poll with a clear winner confirms it on the party.</li>
             <li>A date poll&apos;s winner becomes the confirmed date; a place poll&apos;s winner the confirmed place.</li>
             <li>

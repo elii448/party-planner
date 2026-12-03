@@ -21,17 +21,17 @@ export default async function LoginPage({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Welcome back</h1>
-        <p className="mt-1 text-sm text-slate-600">Log in to see your parties.</p>
+        <h1 className="text-2xl font-bold tracking-tight text-ink">Welcome back</h1>
+        <p className="mt-1 text-sm text-ink-muted">Log in to see your parties.</p>
       </div>
 
       <LoginForm next={next} />
 
-      <p className="text-center text-sm text-slate-600">
+      <p className="text-center text-sm text-ink-muted">
         New here?{" "}
         <Link
           href="/signup"
-          className="font-semibold text-indigo-600 underline-offset-2 hover:underline"
+          className="font-semibold text-brand-text underline-offset-2 hover:underline"
         >
           Create an account
         </Link>

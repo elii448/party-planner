@@ -68,10 +68,10 @@ export function PollForm({
             return (
               <label
                 key={option.value}
-                className={`flex cursor-pointer items-start gap-3 rounded-xl border bg-white p-3 transition ${
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border bg-surface p-3 transition ${
                   selected
-                    ? "border-indigo-500 ring-2 ring-indigo-100"
-                    : "border-slate-200"
+                    ? "border-brand ring-2 ring-brand-soft"
+                    : "border-line"
                 } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
               >
                 <input
@@ -84,13 +84,13 @@ export function PollForm({
                     setType(option.value);
                     setOptionCount(3);
                   }}
-                  className="mt-1 h-4 w-4 accent-indigo-600"
+                  className="mt-1 h-4 w-4 accent-brand"
                 />
                 <span>
-                  <span className="block text-sm font-medium text-slate-900">
+                  <span className="block text-sm font-medium text-ink">
                     {option.label}
                   </span>
-                  <span className="mt-0.5 block text-sm text-slate-600">
+                  <span className="mt-0.5 block text-sm text-ink-muted">
                     {option.description}
                   </span>
                 </span>
@@ -99,12 +99,12 @@ export function PollForm({
           })}
         </div>
         {hasDatePoll ? (
-          <p className="mt-1.5 text-sm text-slate-500">
+          <p className="mt-1.5 text-sm text-ink-subtle">
             This party already has a date poll. Reopen it to reschedule.
           </p>
         ) : null}
         {state.fieldErrors?.type ? (
-          <p className="mt-1.5 text-sm font-medium text-rose-600">
+          <p className="mt-1.5 text-sm font-medium text-danger-fg">
             {state.fieldErrors.type}
           </p>
         ) : null}
