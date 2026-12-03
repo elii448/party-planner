@@ -9,8 +9,10 @@ import {
   closePoll,
   confirmOption,
   createPoll,
+  findOpenPlacePoll,
   findUserVote,
   getPoll,
+  listPolls,
   summarizePoll,
 } from "@/server/polls";
 
@@ -123,6 +125,68 @@ describe("creating polls", () => {
       options: ["Dishes", "Drinks"],
     });
     expect(other.topic).toBe("What to bring");
+  });
+});
+
+describe("listing polls", () => {
+  it("lists only open polls when filtered to OPEN", async () => {
+    const { host, guest, party } = await setupParty();
+    const date = await createPoll(party.id, host.id, {
+      type: "DATE",
+      topic: null,
+      options: ["2027-05-10", "2027-05-17"],
+    });
+    const place = await createPoll(party.id, host.id, {
+      type: "PLACE",
+      topic: null,
+      options: ["Garden", "Park"],
+    });
+    const placeOption = (await getPoll(party.id, place.id))!.options[0];
+    await castVote(party.id, place.id, placeOption.id, guest.id);
+    await closePoll(party.id, place.id);
+
+    const open = await listPolls(party.id, "OPEN");
+    expect(open.map((poll) => poll.id)).toEqual([date.id]);
+
+    const all = await listPolls(party.id);
+    expect(all.map((poll) => poll.id).sort()).toEqual([date.id, place.id].sort());
+  });
+
+  it("finds the newest open place poll and returns null when none is open", async () => {
+    const { host, guest, party } = await setupParty();
+    await createPoll(party.id, host.id, {
+      type: "DATE",
+      topic: null,
+      options: ["2027-05-10", "2027-05-17"],
+    });
+    expect(await findOpenPlacePoll(party.id)).toBeNull();
+
+    const first = await createPoll(party.id, host.id, {
+      type: "PLACE",
+      topic: null,
+      options: ["Garden", "Park"],
+    });
+    // Pin the ordering: SQLite can give both creates the same millisecond.
+    await prisma.poll.update({
+      where: { id: first.id },
+      data: { createdAt: new Date("2020-01-01T00:00:00.000Z") },
+    });
+    const second = await createPoll(party.id, host.id, {
+      type: "PLACE",
+      topic: null,
+      options: ["Hall", "Pub"],
+    });
+    expect((await findOpenPlacePoll(party.id))?.id).toBe(second.id);
+
+    const secondOption = (await getPoll(party.id, second.id))!.options[0];
+    await castVote(party.id, second.id, secondOption.id, guest.id);
+    await closePoll(party.id, second.id);
+    expect((await findOpenPlacePoll(party.id))?.id).toBe(first.id);
+
+    const firstOption = (await getPoll(party.id, first.id))!.options[0];
+    await castVote(party.id, first.id, firstOption.id, guest.id);
+    await closePoll(party.id, first.id);
+    expect(await findOpenPlacePoll(party.id)).toBeNull();
   });
 });
 

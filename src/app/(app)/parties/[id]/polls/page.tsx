@@ -7,7 +7,7 @@ import { canManageParty, type PartyRole } from "@/lib/enums";
 import { pollTitle } from "@/lib/labels";
 import { requireActiveParty } from "@/server/access";
 import { requireUser } from "@/server/auth";
-import { findUserVote, listPolls, summarizePoll } from "@/server/polls";
+import { findDatePoll, findUserVote, listPolls, summarizePoll } from "@/server/polls";
 
 export const metadata: Metadata = { title: "Polls" };
 
@@ -19,18 +19,17 @@ export default async function PollsPage({ params }: PageProps) {
   const access = await requireActiveParty(id, user.id);
   const canManage = canManageParty(access.membership.role as PartyRole);
 
-  const polls = await listPolls(id);
+  const [polls, datePoll] = await Promise.all([listPolls(id, "OPEN"), findDatePoll(id)]);
   const items = polls.map((poll) => ({
     poll,
     summary: summarizePoll(poll),
     myVote: findUserVote(poll, user.id),
   }));
 
-  const needsVote = items.filter((item) => item.poll.status === "OPEN" && !item.myVote);
-  const voted = items.filter((item) => item.poll.status === "OPEN" && item.myVote);
-  const completed = items.filter((item) => item.poll.status === "CLOSED");
+  const needsVote = items.filter((item) => !item.myVote);
+  const voted = items.filter((item) => item.myVote);
 
-  const hasDatePoll = polls.some((poll) => poll.type === "DATE");
+  const hasDatePoll = Boolean(datePoll);
 
   function renderPoll(item: (typeof items)[number]) {
     const { poll, summary, myVote } = item;
@@ -47,14 +46,12 @@ export default async function PollsPage({ params }: PageProps) {
               </p>
               <p className="mt-0.5 text-sm text-slate-500">
                 {summary.options.length} options
-                {poll.status === "CLOSED" || canManage
+                {canManage
                   ? ` · ${summary.totalVotes} ${summary.totalVotes === 1 ? "vote" : "votes"}`
                   : ""}
               </p>
             </div>
-            <Badge tone={poll.status === "OPEN" ? "success" : "neutral"}>
-              {poll.status === "OPEN" ? "Open" : "Closed"}
-            </Badge>
+            <Badge tone="success">Open</Badge>
           </div>
           {myVote ? (
             <p className="mt-2 text-sm text-slate-600">You voted.</p>
@@ -75,7 +72,7 @@ export default async function PollsPage({ params }: PageProps) {
         </Link>
         <PageHeader
           title="Polls"
-          description="Settle the date, the place, and anything else the group needs to decide."
+          description="Active polls only. Settled polls and their change controls live on the party page."
           action={
             canManage ? <PrimaryLink href={`/parties/${id}/polls/new`}>New poll</PrimaryLink> : null
           }
@@ -84,11 +81,11 @@ export default async function PollsPage({ params }: PageProps) {
 
       {items.length === 0 ? (
         <EmptyState
-          title="No polls yet"
+          title="No active polls"
           description={
             canManage
-              ? "Start with a date poll — its winning option becomes the party's confirmed date."
-              : "The organizer has not created a poll yet."
+              ? "Settle the date or place from the party page, or create another poll here."
+              : "Nothing is being decided right now."
           }
           action={
             canManage ? (
@@ -116,22 +113,17 @@ export default async function PollsPage({ params }: PageProps) {
         </section>
       ) : null}
 
-      {completed.length > 0 ? (
-        <section className="space-y-3" aria-labelledby="completed-heading">
-          <h2 id="completed-heading" className="text-sm font-semibold tracking-wide text-slate-500 uppercase">
-            Completed
-          </h2>
-          <ul className="space-y-3">{completed.map(renderPoll)}</ul>
-        </section>
-      ) : null}
-
       {canManage ? (
         <Card>
           <h2 className="text-base font-semibold text-slate-900">How polls settle things</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
             <li>Closing a poll with a clear winner confirms it on the party.</li>
             <li>A date poll&apos;s winner becomes the confirmed date; a place poll&apos;s winner the confirmed place.</li>
-            <li>{hasDatePoll ? "Reopen the date poll to reschedule." : "A party gets exactly one date poll."}</li>
+            <li>
+              {hasDatePoll
+                ? "Change a confirmed date from the party page to reopen its poll."
+                : "A party gets exactly one date poll."}
+            </li>
             <li>A tie keeps the poll open until you pick the winner.</li>
           </ul>
         </Card>

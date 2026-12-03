@@ -46,9 +46,10 @@ test("a confirmed date appears on the calendar and reopening unpins it", async (
   await expect(page.getByText("Mon, 10 May 2027").first()).toBeVisible();
   await expect(page.locator(`div[title="${partyName}"]`)).toBeVisible();
 
-  // Reopening the date poll unpins the date.
-  await page.goto(`${partyPath}/polls`);
-  await page.getByRole("link", { name: /Date poll/ }).click();
+  // The party page's change icon opens the settled poll, where revoting starts.
+  await page.goto(partyPath);
+  await page.getByRole("link", { name: "Change date" }).click();
+  await expect(page.getByRole("heading", { name: "Date poll" })).toBeVisible();
   await page.getByRole("button", { name: "Reopen date poll" }).click();
   await expect(page.getByRole("heading", { name: "Date poll · round 2" })).toBeVisible();
 

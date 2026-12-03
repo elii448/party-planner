@@ -52,6 +52,13 @@ export default async function PollPage({ params, searchParams }: PageProps) {
     summary.leadingOptionIds.includes(option.id),
   );
   const myVoteOption = summary.options.find((option) => option.id === myVote);
+  const isCurrentConfirmation =
+    Boolean(winner) &&
+    (poll.type === "DATE"
+      ? access.party.confirmedDate === winner?.label
+      : poll.type === "PLACE"
+        ? access.party.confirmedPlace === winner?.label
+        : false);
 
   return (
     <div className="space-y-6">
@@ -86,14 +93,19 @@ export default async function PollPage({ params, searchParams }: PageProps) {
           <p className="mt-1 text-lg font-bold text-emerald-900">
             {winner ? optionLabel(poll.type, winner.label) : "No winner recorded"}
           </p>
-          {poll.type === "DATE" ? (
+          {poll.type === "DATE" && isCurrentConfirmation ? (
             <p className="mt-1 text-sm text-emerald-800">
               This is the party&apos;s confirmed date.
             </p>
           ) : null}
-          {poll.type === "PLACE" ? (
+          {poll.type === "PLACE" && isCurrentConfirmation ? (
             <p className="mt-1 text-sm text-emerald-800">
               This is the party&apos;s confirmed place.
+            </p>
+          ) : null}
+          {winner && poll.type !== "OTHER" && !isCurrentConfirmation ? (
+            <p className="mt-1 text-sm text-emerald-800">
+              A later poll has since replaced this winner.
             </p>
           ) : null}
         </Card>

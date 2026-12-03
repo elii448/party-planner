@@ -20,14 +20,18 @@ levels, and debugging setup.
   choose open join or approval required. Private parties are reachable only through
   the invite link. Organizers promote members to co-organizer.
 - **Polls** — exactly one date poll per party, plus any number of place polls and
-  free-topic polls. Members vote (and can change their vote until the poll closes);
-  organizers close a poll to confirm the winner. Ties wait for the organizer to pick.
+  free-topic polls. The polls page lists only active polls. Members vote (and can
+  change their vote until the poll closes); organizers start a date or place poll
+  from the party's date/place row and close it to confirm the winner. Ties wait for
+  the organizer to pick.
 - **Confirmed details** — the winning date and place appear on the party for every
-  member.
+  member. Organizers get a pencil beside a confirmed value: it opens the date poll
+  to revote, or opens/starts a place poll to repoll.
 - **Calendar** — confirmed party dates in "coming up / past" lists and marked on a
   month grid.
-- **Date revoting** — reopening the date poll unpins the confirmed date, clears the
-  votes, and starts a new round; the new winner is confirmed when the poll closes.
+- **Date revoting** — the pencil beside a confirmed date opens its poll; reopening
+  unpins the confirmed date, clears the votes, and starts a new round. The new
+  winner is confirmed when the poll closes.
 - **Roulette** — the organizer runs a gift draw over all active members; each member
   sees only the name they are buying for. Redrawing replaces the previous draw.
 
@@ -88,6 +92,7 @@ chromium` installs the system libraries it needs.
 | Visibility before joining | Public listings and pending-request pages show the listing fields only — name, host, join policy, confirmed date/place, member count. Details, polls, and members stay members-only. |
 | Roles | The creator can change visibility, join policy, and roles, and can promote co-organizers. Co-organizers create/close polls, review join requests, and run draws. Members vote and view. |
 | Poll completion | Organizers close polls. A unique top count confirms immediately; a tie keeps the poll open until the organizer picks a winner. Closing with zero votes is refused. |
+| Poll list | The polls page lists only OPEN polls. Settled polls and the controls to create or change them live on the party page. |
 | Date revoting | Reopening clears the date poll's votes, unpins `confirmedDate`, and increments the round. A confirmed place is untouched. |
 | Gift draw | Covers every active member, never assigns anybody themselves, needs at least two members, and each member can read only their own assignment. Running it again replaces the previous draw atomically. |
 | Access control | Non-members and pending requesters get a **404**, not a 403, so private party names never leak. |
