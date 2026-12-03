@@ -87,6 +87,7 @@ export default async function PartyPage({ params }: PageProps) {
 
         <div className="mt-4 flex flex-wrap gap-2">
           <SecondaryLink href={`/parties/${id}/polls`}>Polls</SecondaryLink>
+          <SecondaryLink href={`/parties/${id}/roulette`}>Roulette</SecondaryLink>
           {canManage ? (
             <SecondaryLink href={`/parties/${id}/members`}>
               Members
