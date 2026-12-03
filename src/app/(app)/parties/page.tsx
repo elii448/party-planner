@@ -1,23 +1,164 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
-import { EmptyState, PageHeader } from "@/components/ui";
+import { PrimaryLink } from "@/components/link-button";
+import { Badge, EmptyState, PageHeader, secondaryButtonClass } from "@/components/ui";
+import { formatPartyDate } from "@/lib/format";
+import { listMyParties, listPublicParties } from "@/server/access";
+import { requestToJoinAction } from "@/server/actions/parties";
 import { requireUser } from "@/server/auth";
 
 export const metadata: Metadata = { title: "Parties" };
 
 export default async function PartiesPage() {
-  await requireUser("/parties");
+  const user = await requireUser("/parties");
+  const [myParties, publicParties] = await Promise.all([
+    listMyParties(user.id),
+    listPublicParties(user.id),
+  ]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Parties"
         description="Your parties, plus public parties you can join."
+        action={<PrimaryLink href="/parties/new">New party</PrimaryLink>}
       />
-      <EmptyState
-        title="No parties yet"
-        description="Create a party to settle the date and place with your group."
-      />
+
+      <section className="space-y-3" aria-labelledby="my-parties-heading">
+        <h2
+          id="my-parties-heading"
+          className="text-sm font-semibold tracking-wide text-slate-500 uppercase"
+        >
+          Your parties
+        </h2>
+
+        {myParties.length === 0 ? (
+          <EmptyState
+            title="No parties yet"
+            description="Create one to settle the date and place with your group."
+            action={<PrimaryLink href="/parties/new">Create a party</PrimaryLink>}
+          />
+        ) : (
+          <ul className="space-y-3">
+            {myParties.map((party) => {
+              const date = formatPartyDate(party.confirmedDate);
+              return (
+                <li key={party.id}>
+                  <Link
+                    href={`/parties/${party.id}`}
+                    className="block rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-indigo-300 hover:shadow-sm"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-slate-900">{party.name}</p>
+                        <p className="mt-0.5 text-sm text-slate-500">
+                          Organized by {party.organizerName} · {party.activeMemberCount}{" "}
+                          {party.activeMemberCount === 1 ? "member" : "members"}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <Badge tone={party.visibility === "PUBLIC" ? "brand" : "neutral"}>
+                          {party.visibility === "PUBLIC" ? "Public" : "Private"}
+                        </Badge>
+                        {party.membershipRole === "CO_ORGANIZER" ? (
+                          <Badge tone="warning">Co-organizer</Badge>
+                        ) : null}
+                        {party.pendingRequestCount > 0 ? (
+                          <Badge tone="danger">
+                            {party.pendingRequestCount}{" "}
+                            {party.pendingRequestCount === 1 ? "request" : "requests"}
+                          </Badge>
+                        ) : null}
+                      </div>
+                    </div>
+                    <dl className="mt-3 grid gap-1 text-sm text-slate-600">
+                      <div className="flex gap-2">
+                        <dt className="text-slate-400">Date</dt>
+                        <dd className={date ? "font-medium text-slate-800" : ""}>
+                          {date ?? "Not confirmed"}
+                        </dd>
+                      </div>
+                      <div className="flex gap-2">
+                        <dt className="text-slate-400">Place</dt>
+                        <dd
+                          className={party.confirmedPlace ? "font-medium text-slate-800" : ""}
+                        >
+                          {party.confirmedPlace ?? "Not confirmed"}
+                        </dd>
+                      </div>
+                    </dl>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section className="space-y-3" aria-labelledby="public-parties-heading">
+        <h2
+          id="public-parties-heading"
+          className="text-sm font-semibold tracking-wide text-slate-500 uppercase"
+        >
+          Public parties
+        </h2>
+
+        {publicParties.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-slate-300 bg-white/60 px-4 py-6 text-center text-sm text-slate-600">
+            No public parties to join right now.
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {publicParties.map((party) => {
+              const date = formatPartyDate(party.confirmedDate);
+              return (
+                <li
+                  key={party.id}
+                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-slate-900">{party.name}</p>
+                      <p className="mt-0.5 text-sm text-slate-500">
+                        Hosted by {party.organizerName} · {party.activeMemberCount}{" "}
+                        {party.activeMemberCount === 1 ? "member" : "members"}
+                      </p>
+                    </div>
+                    <Badge tone={party.joinPolicy === "APPROVAL" ? "warning" : "success"}>
+                      {party.joinPolicy === "APPROVAL" ? "Approval required" : "Open join"}
+                    </Badge>
+                  </div>
+
+                  <dl className="mt-3 grid gap-1 text-sm text-slate-600">
+                    <div className="flex gap-2">
+                      <dt className="text-slate-400">Date</dt>
+                      <dd className={date ? "font-medium text-slate-800" : ""}>
+                        {date ?? "Not confirmed"}
+                      </dd>
+                    </div>
+                    <div className="flex gap-2">
+                      <dt className="text-slate-400">Place</dt>
+                      <dd
+                        className={party.confirmedPlace ? "font-medium text-slate-800" : ""}
+                      >
+                        {party.confirmedPlace ?? "Not confirmed"}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <form action={requestToJoinAction} className="mt-3">
+                    <input type="hidden" name="partyId" value={party.id} />
+                    <button type="submit" className={secondaryButtonClass}>
+                      {party.joinPolicy === "APPROVAL" ? "Request to join" : "Join party"}
+                    </button>
+                  </form>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
