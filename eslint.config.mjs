@@ -17,6 +17,7 @@ const eslintConfig = [
       ".next/**",
       "out/**",
       "build/**",
+      ".dev/**", // local, gitignored tooling (WSL wrapper, screenshots, scratch scripts)
       "next-env.d.ts",
     ],
   },

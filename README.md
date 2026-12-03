@@ -8,6 +8,10 @@ The MVP implements all five delivery milestones from
 [the PRD](.claude/prds/party-planner.prd.md), is mobile-first, and runs as a single
 Next.js app.
 
+New here (or a fresh agent session)? Start with [AGENTS.md](AGENTS.md) for the working
+rules and [docs/](docs/README.md) for the architecture, codemap, feature recipe, testing
+levels, and debugging setup.
+
 ## What works today
 
 - **Accounts** — sign up with a full name, username, and password; log in; change
@@ -61,10 +65,15 @@ Useful scripts:
 | `pnpm lint` | ESLint (Next.js config) |
 | `pnpm test` | Vitest: services and validation against a throwaway SQLite file |
 | `pnpm test:e2e` | Playwright: the full flows at a 390×844 phone viewport |
+| `pnpm test:e2e:ui` | Playwright UI mode: pick tests, replay traces |
+| `pnpm smoke` | Boots a throwaway seeded server and walks the main screens |
+| `pnpm debug` | Sets a breakpoint from the terminal (see `docs/DEBUGGING.md`) |
+| `pnpm dev:debug` | Dev server with a Node inspector, for breakpoints |
 | `pnpm db:migrate --name <name>` | Create and apply a migration |
 | `pnpm db:deploy` | Apply committed migrations |
 | `pnpm db:seed` | Reload demo data |
 | `pnpm db:generate` | Regenerate the Prisma client |
+| `pnpm db:studio` | Browse the database at http://localhost:5555 |
 
 Run the browser suite once with `pnpm exec playwright install chromium`. On a bare
 Linux image where Chromium will not start, `pnpm exec playwright install-deps
@@ -127,4 +136,7 @@ src/lib/                 enums, validation, formatting, calendar grid
 prisma/                  schema, migrations, seed
 test/                    Vitest suites against a temporary SQLite database
 e2e/                     Playwright specs (mobile viewport)
+scripts/                 smoke test: boots a seeded server and walks the app
+docs/                    architecture, codemap, feature recipe, testing, debugging
+.vscode/                 launch and task configs for debugging (WSL-aware)
 ```

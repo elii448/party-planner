@@ -1,0 +1,175 @@
+# Codemap
+
+Every file that matters, what it owns, and where to start for a given change.
+Line numbers are accurate as of the last commit; if they drift, the symbol names are
+stable enough to grep.
+
+Legend: **RSC** = React Server Component, **CC** = client component (`"use client"`),
+**SA** = Server Action (`"use server"`), **SVC** = server service, **LIB** = pure module.
+
+## Routes
+
+| URL | File | Guard | Purpose |
+| --- | --- | --- | --- |
+| `/` | `src/app/page.tsx` | none | Redirect to `/parties` or `/login` |
+| `/login` | `src/app/(auth)/login/page.tsx` | signed-out only | Sign in; honours `?next=` |
+| `/signup` | `src/app/(auth)/signup/page.tsx` | signed-out only | Create account |
+| `/parties` | `src/app/(app)/parties/page.tsx` | `requireUser` | My parties + public parties to join |
+| `/parties/new` | `src/app/(app)/parties/new/page.tsx` | `requireUser` | Create party form |
+| `/parties/[id]` | `src/app/(app)/parties/[id]/page.tsx` | membership, PENDING branch | Overview: details, members, invite link |
+| `/parties/[id]/polls` | `.../polls/page.tsx` | `requireActiveParty` | Poll list, create link (managers) |
+| `/parties/[id]/polls/new` | `.../polls/new/page.tsx` | `requirePartyManager` | Create date/place/other poll |
+| `/parties/[id]/polls/[pollId]` | `.../polls/[pollId]/page.tsx` | `requireActiveParty` | Vote, live results, close/tie/reopen |
+| `/parties/[id]/roulette` | `.../roulette/page.tsx` | `requireActiveParty` | Run draw (managers), see own assignment |
+| `/parties/[id]/members` | `.../members/page.tsx` | `requirePartyManager` | Approve/decline/roles |
+| `/parties/[id]/settings` | `.../settings/page.tsx` | `requirePartyLead` | Name, details, visibility, join policy |
+| `/join/[token]` | `src/app/(app)/join/[token]/page.tsx` | `requireUser` | Invite landing; join button |
+| `/calendar` | `src/app/(app)/calendar/page.tsx` | `requireUser` | Month grid + coming up/past (`?month=YYYY-MM`) |
+| `/roulettes` | `src/app/(app)/roulettes/page.tsx` | `requireUser` | Every party's draw, own assignment only |
+| `/account` | `src/app/(app)/account/page.tsx` | `requireUser` | Change password |
+| `*` | `src/app/not-found.tsx` | — | 404 page (also what non-members get) |
+
+Route groups: `(auth)` adds no chrome, `(app)` adds `requireUser` + header + bottom nav
+(`src/app/(app)/layout.tsx`). Root layout: `src/app/layout.tsx`; global styles:
+`src/app/globals.css` (Tailwind import + a few tokens).
+
+## Server Actions — every write in the app
+
+| Action | File:line | Guard | Service calls |
+| --- | --- | --- | --- |
+| `signUpAction` | `src/server/actions/auth.ts:33` | — | `hashPassword`, `prisma.user.create`, `createSession` |
+| `signInAction` | `.../auth.ts:76` | rate limit | `verifyPassword`, `createSession` |
+| `signOutAction` | `.../auth.ts:112` | — | `destroySession` |
+| `changePasswordAction` | `.../auth.ts:117` | `getCurrentSession` | `hashPassword`, `revokeOtherSessions` |
+| `createPartyAction` | `.../parties.ts:25` | `getCurrentUser` | `createParty` |
+| `updatePartyAction` | `.../parties.ts:50` | `requirePartyLead` | `updateParty` |
+| `joinByInviteAction` | `.../parties.ts:80` | `getCurrentUser` | `joinByInviteToken` |
+| `requestToJoinAction` | `.../parties.ts:93` | `getCurrentUser` | `requestToJoinPublicParty` |
+| `approveMemberAction` | `.../parties.ts:106` | `requirePartyManager` | `approveMembership` |
+| `declineMemberAction` | `.../parties.ts:120` | `requirePartyManager` | `declineMembership` |
+| `setMemberRoleAction` | `.../parties.ts:134` | `requirePartyLead` | `setMemberRole` |
+| `createPollAction` | `.../polls.ts:30` | `requirePartyManager` | `parsePollInput`, `createPoll` |
+| `addOptionAction` | `.../polls.ts:63` | `requirePartyManager` | `addOption` |
+| `castVoteAction` | `.../polls.ts:91` | `requireActiveParty` | `castVote` |
+| `closePollAction` | `.../polls.ts:110` | `requirePartyManager` | `closePoll` |
+| `reopenDatePollAction` | `.../polls.ts:127` | `requirePartyManager` | `reopenDatePoll` |
+| `confirmOptionAction` | `.../polls.ts:146` | `requirePartyManager` | `confirmOption` |
+| `runDrawAction` | `.../draw.ts:11` | `requirePartyManager` | `runDraw` |
+
+All of them end with `revalidatePath(...)` and a `redirect(...)` (except the auth
+actions that return `ActionState` after a password change). No action returns data to
+the client beyond its `ActionState`.
+
+## Services
+
+| File | Exports | Notes |
+| --- | --- | --- |
+| `src/server/db.ts` | `prisma` | Singleton; reused across hot reloads |
+| `src/server/auth.ts` | `hashPassword`, `verifyPassword`, `hashSessionToken`, `issueSession`, `resolveSessionByToken`, `createSession`, `getCurrentSession`, `getCurrentUser`, `requireUser`, `destroySession`, `revokeOtherSessions`, `SESSION_COOKIE`, `SESSION_TTL_MS` | Only file besides `access.ts` that touches Next request APIs |
+| `src/server/access.ts` | `getPartyMembership`, `requireActiveParty`, `requirePartyManager`, `requirePartyLead`, `listPartyMembers`, `listPendingRequests`, `listMyParties`, `listPublicParties`, `findPartyByInviteToken` | The 404-not-403 boundary |
+| `src/server/parties.ts` | `newInviteToken`, `createParty`, `updateParty`, `joinByInviteToken`, `requestToJoinPublicParty`, `approveMembership`, `declineMembership`, `setMemberRole`, `countPendingRequests` | Membership lifecycle |
+| `src/server/polls.ts` | `listPolls`, `getPoll`, `findDatePoll`, `createPoll`, `addOption`, `castVote`, `summarizePoll`, `findUserVote`, `closePoll`, `reopenDatePoll`, `confirmOption` | Tallies + the two transactions |
+| `src/server/draw.ts` | `derangeIds`, `runDraw`, `getDrawSummary`, `getMyAssignment`, `listMyDraws` | `derangeIds` is pure and unit-tested |
+| `src/server/calendar.ts` | `listConfirmedDates` | Confirmed dates across active memberships |
+| `src/server/errors.ts` | `DomainError` | Rule violation, safe to show the user |
+| `src/server/rate-limit.ts` | `rateLimit`, `resetRateLimit`, `resetAllRateLimits` | In-memory, single process |
+
+## Pure modules (the cheap place to test logic)
+
+| File | Exports | Used by |
+| --- | --- | --- |
+| `src/lib/enums.ts` | `VISIBILITIES`, `JOIN_POLICIES`, `PARTY_ROLES`, `MEMBER_STATUSES`, `POLL_TYPES`, `POLL_STATUSES`, `is*` guards, `canManageParty`, `isLeadOrganizer` | Everything |
+| `src/lib/validation.ts` | `signUpSchema`, `signInSchema`, `changePasswordSchema` | Auth actions |
+| `src/lib/party-validation.ts` | `createPartySchema`, `updatePartySchema`, `effectiveJoinPolicy` | Party actions/services |
+| `src/lib/poll-validation.ts` | `parsePollInput`, `parseOptionLabel` | Poll creation/option actions |
+| `src/lib/action-state.ts` | `ActionState`, `idleState`, `errorState`, `successState`, `fieldErrorsFrom`, `readForm`, `safeRedirectPath` | Every action + form |
+| `src/lib/format.ts` | `parsePartyDate`, `formatPartyDate`, `formatShortDate`, `formatMonth`, `todayIsoDate`, `isIsoDate`, `currentMonthKey`, `shiftMonthKey` | Pages, poll parsing |
+| `src/lib/calendar.ts` | `WEEKDAY_LABELS`, `buildMonthGrid`, `chunkIntoWeeks`, `isMonthKey` | Calendar page/tests |
+| `src/lib/labels.ts` | `roleLabel`, `pollTitle`, `optionLabel` | Pages |
+
+## UI
+
+| File | Kind | Purpose |
+| --- | --- | --- |
+| `src/components/ui.tsx` | RSC primitives | `cn`, `inputClass`, `labelClass`, `primaryButtonClass`, `secondaryButtonClass`, `dangerButtonClass`, `smallButtonClass`, `cardClass`, `Field`, `TextareaField`, `RadioGroup`, `FormMessage`, `Card`, `PageHeader`, `Badge`, `EmptyState`, `Notice`, `DefinitionRow` |
+| `src/components/submit-button.tsx` | CC | `SubmitButton` — `useFormStatus` pending state; `inline` variant for card forms |
+| `src/components/app-nav.tsx` | CC | Fixed bottom nav: Parties / Calendar / Roulettes / Account |
+| `src/components/link-button.tsx` | RSC | `PrimaryLink`, `SecondaryLink` (link styled as a button) |
+| `src/components/invite-link.tsx` | CC | Read-only invite URL + copy button (`#invite-link` id is used by E2E) |
+| `src/app/(app)/**/*-form.tsx` | CC | `CreatePartyForm`, `PollForm`, `AddOptionForm`, `SettingsForm`, `LoginForm`, `SignUpForm`, `PasswordForm` — each wraps a SA in `useActionState` |
+
+## Database
+
+| Path | Contents |
+| --- | --- |
+| `prisma/schema.prisma` | 9 models, relations, indexes (source of truth) |
+| `prisma/migrations/20261203192237_init/migration.sql` | Initial tables |
+| `prisma/migrations/20261203193000_one_date_poll_per_party/migration.sql` | Hand-written partial unique index |
+| `prisma/seed.ts` | Demo data: `ada`/`grace`/`alan`, password `party1234`, party "Ada's 30th", invite `ada-30th-demo-invite` |
+| `prisma/dev.db` | Local DB (gitignored, created by `pnpm db:deploy`) |
+
+## "I want to…" → start here
+
+| Goal | Files to touch |
+| --- | --- |
+| Add a page | new `src/app/(app)/<route>/page.tsx` (+ `metadata`, `requireUser`/access guard) and a nav entry in `components/app-nav.tsx` if it is top-level |
+| Add a write | new action in `src/server/actions/<domain>.ts` → service in `src/server/<domain>.ts` → form (CC with `useActionState`) or plain `<form action>` in the page |
+| Change a rule (e.g. poll options limit) | `src/lib/poll-validation.ts` **and** the matching service check in `src/server/polls.ts`; add a case to `test/polls.test.ts` |
+| Change permissions | `src/lib/enums.ts` predicates + the guard call in the page/action (`requirePartyManager` vs `requirePartyLead`) + `test/access.test.ts` |
+| Add a field to a party | `prisma/schema.prisma` → `pnpm db:migrate --name <change>` → `createPartySchema` → `createParty`/`updateParty` → settings form + party page → tests |
+| Change what a date looks like | `src/lib/format.ts` `formatPartyDate` (never change the stored `YYYY-MM-DD` format) |
+| Add a poll type | `POLL_TYPES` in `src/lib/enums.ts` → `pollTitle`/`optionLabel` in `src/lib/labels.ts` → option rendering/validation → poll form UI → tests |
+| Touch the draw algorithm | `derangeIds` in `src/server/draw.ts` + `test/draw.test.ts` |
+| Change auth/session behaviour | `src/server/auth.ts` + `src/server/actions/auth.ts` + `test/auth.test.ts`; cookie flags are security-sensitive |
+| Change styling of a primitive | `src/components/ui.tsx` only |
+| Add a test | functional: `test/<domain>.test.ts`; E2E: `e2e/<flow>.spec.ts` |
+| Change CI/runtime config | `next.config.ts`, `playwright.config.ts`, `vitest.config.mts`, `package.json` |
+
+## Tests
+
+| Path | Level | Covers |
+| --- | --- | --- |
+| `test/access.test.ts` | functional | 404 semantics, member lists, pending counts |
+| `test/auth.test.ts` | functional | bcrypt hashing, session issue/resolve/expire/revoke |
+| `test/calendar.test.ts` | unit + functional | month grid math, `listConfirmedDates` |
+| `test/draw.test.ts` | unit + functional | derangement properties, replace-on-rerun, assignment privacy |
+| `test/parties.test.ts` | functional | create, join policies, approval, roles, lists |
+| `test/polls.test.ts` | unit + functional | option parsing, one-date-poll rule, voting, closing, ties, adding options |
+| `test/rate-limit.test.ts` | unit | window, reset, entry cap |
+| `test/reopen.test.ts` | functional | reopen clears votes/unpins date, place untouched |
+| `e2e/auth.spec.ts` | E2E | sign up → sign out → sign in → change password; validation |
+| `e2e/parties.spec.ts` | E2E | private invite-only join; public approval flow |
+| `e2e/polls.spec.ts` | E2E | date poll settles; tie needs a pick |
+| `e2e/draw.spec.ts` | E2E | organizer draws, member sees only own assignment |
+| `e2e/calendar.spec.ts` | E2E | confirmed date on calendar; reopen unpins it |
+| `e2e/helpers.ts` | support | `signUp`, `createParty`, `uniqueUsername`, `E2E_BASE_URL` |
+| `test/factories.ts` | support | `createTestUser` (bcrypt cost 4 for speed) |
+| `test/db.ts` | support | `resetDatabase` (FK-safe truncation) |
+| `test/setup.ts` / `test/global-setup.ts` | support | point `DATABASE_URL` at `/tmp/party-planner-test.db`, migrate once |
+
+## Conventions (match these when editing)
+
+- **Files**: kebab-case for components/forms, camelCase for modules exporting functions,
+  route folders are Next conventions (`[id]`, `(app)`). One component per file unless it
+  is a variant of a `ui.tsx` primitive.
+- **Imports**: always the `@/` alias, grouped Node → external → `@/lib|components|server`,
+  blank line between groups (see any file).
+- **Server vs client**: default is server. Add `"use client"` only for hooks
+  (`useActionState`, `useFormStatus`, `usePathname`) or browser APIs. Never fetch data in
+  a client component.
+- **Typing**: `strict` is on. Prisma "enums" are `string`; cast with the `PartyRole` /
+  `PollType` types from `lib/enums.ts` at the boundary. Prefer `satisfies Prisma.XInclude`
+  for reusable includes (`polls.ts:12`, `draw.ts:42`).
+- **Errors**: throw `DomainError` for rule violations; anything else is a 500 on purpose.
+- **Dates**: `YYYY-MM-DD` strings in, `formatPartyDate` out. `date-fns` for math.
+- **Comments**: explain *why*, not *what*; the codebase uses them sparingly and they are
+  accurate — keep them that way when you edit nearby code.
+- **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`), subject
+  in imperative mood, body explains the rule being enforced. Branch from `main`.
+
+## Generated / do not edit
+
+- `.next/`, `test-results/`, `playwright-report/`, `tsconfig.tsbuildinfo`, `next-env.d.ts`
+- `node_modules/.prisma` and `@prisma/client` (run `pnpm db:generate`)
+- `prisma/dev.db` (run `pnpm db:deploy` / `db:seed`)
+- `.dev/` — local WSL helper scripts and screenshots, gitignored, not part of the product

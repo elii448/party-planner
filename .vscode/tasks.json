@@ -1,0 +1,55 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "dev",
+      "type": "shell",
+      "command": "pnpm dev",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "dev: debug (inspector 9229 / app 9230)",
+      "detail": "Then run the launch config 'Next: attach to app server (:9230)'",
+      "type": "shell",
+      "command": "pnpm dev:debug",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "verify (types, lint, tests)",
+      "type": "shell",
+      "command": "pnpm typecheck && pnpm lint && pnpm test",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": ["$tsc"]
+    },
+    {
+      "label": "test: e2e",
+      "type": "shell",
+      "command": "pnpm test:e2e",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "smoke (fresh seeded server on :3200)",
+      "type": "shell",
+      "command": "pnpm smoke",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "db: deploy + seed demo data",
+      "type": "shell",
+      "command": "pnpm db:deploy && pnpm db:seed",
+      "problemMatcher": []
+    },
+    {
+      "label": "db: reset and seed",
+      "type": "shell",
+      "command": "rm -f prisma/dev.db && pnpm db:deploy && pnpm db:seed",
+      "problemMatcher": []
+    }
+  ]
+}

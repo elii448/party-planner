@@ -1,0 +1,260 @@
+# Architecture
+
+A single Next.js 15 App Router process, one SQLite file, server-rendered pages, and
+Server Actions for every write. No API routes, no client-side data fetching, no
+external services, no background jobs. If you remember one thing: **reads happen in
+Server Components, writes happen in Server Actions, and rules live in `src/server/`.**
+
+- Product scope and rules: [`README.md`](../README.md)
+- File-by-file map: [`CODEMAP.md`](./CODEMAP.md)
+- How to add something: [`ADDING-A-FEATURE.md`](./ADDING-A-FEATURE.md)
+- How to run/verify/debug: [`TESTING.md`](./TESTING.md), [`DEBUGGING.md`](./DEBUGGING.md)
+
+## Runtime shape
+
+```
+Browser ──HTML form POST──▶ Next.js server action ──▶ service ──▶ Prisma ──▶ SQLite
+   ▲                                                                    │
+   └────── revalidated RSC payload / redirect ◀── Server Components ◀───┘
+```
+
+| Concern | Choice | Consequence |
+| --- | --- | --- |
+| Rendering | React Server Components (App Router) | Pages are `async` and query Prisma directly |
+| Mutations | Server Actions (`"use server"`) | No fetch calls, no REST layer, no client caches to invalidate by hand |
+| Database | SQLite via Prisma 6, file `prisma/dev.db` | Single writer; tests and E2E each use their own file under `/tmp` |
+| Auth | Opaque session cookie (`pp_session`), DB-backed | Every request does one indexed session lookup |
+| Styling | Tailwind CSS 4 utility classes inline | No CSS modules, no component library |
+| Deployment | One Node process (`next start`) | In-memory rate limiting is per-process |
+
+There is **no `middleware.ts`**. Route protection is per-page (`requireUser`) and
+per-action (`requireActiveParty` / `requirePartyManager` / `requirePartyLead`). A new
+page or action that forgets its guard is unprotected — see the invariant list below.
+
+## Layers
+
+```
+src/app/**            Server Components (route entry points) + a few "use client" forms
+      │  imports (allowed, one direction only)
+      ▼
+src/server/actions/** Server Actions: auth → access → parse → call service → revalidate/redirect
+      │
+      ▼
+src/server/*.ts       Services: business rules, Prisma queries, transactions
+      │
+      ▼
+src/server/db.ts      Single PrismaClient (hot-reload safe)
+
+src/lib/*             Pure functions used by every layer (no React, no Prisma, no next/*)
+src/components/*      Presentational components; ui.tsx is the design system
+```
+
+**Dependency rules**
+
+- `app/` may import `server/`, `lib/`, `components/`.
+- `server/actions/` may import `server/` and `lib/`. It must not import from `app/`.
+- `server/*.ts` may import `lib/` and `db.ts`. It must not import `actions/` or `app/`.
+  Two exceptions exist and are deliberate: `access.ts` throws Next's `notFound()` and
+  `auth.ts` reads/writes cookies and calls `redirect()`.
+- `lib/` imports only other `lib/` files (plus `zod`, `date-fns`). This is why it is
+  cheap to unit test.
+- `components/ui.tsx` is the only place styling primitives are defined. If you need a
+  new visual primitive, add it there instead of repeating class strings.
+
+## Data flow
+
+### 1. A page read (GET)
+
+`/parties/[id]` → `src/app/(app)/parties/[id]/page.tsx`
+
+1. `(app)/layout.tsx` runs `requireUser()` (no `next`) → reads the cookie, resolves
+   the session, or `redirect('/login')`. A page's own `requireUser(path)` can add
+   `?next=`, but the layout guard answers first for signed-out visitors.
+2. The page awaits `params` (Next 15: they are Promises), then calls
+   `requireUser('/parties/<id>')`.
+3. `getPartyMembership(id, user.id)` loads the membership **and** the party with its
+   organizer name.
+4. `membership.status === "PENDING"` → render the "waiting for approval" card and stop.
+   `null` → `notFound()` (404, never 403 — this is what keeps private names private).
+5. `listPartyMembers` / `listPendingRequests` (managers only) run in parallel.
+6. JSX renders. No client data fetching; a refresh is a new RSC render.
+
+### 2. A mutation (POST, Server Action)
+
+Voting, end to end:
+
+```
+PollPage form action={castVoteAction}            src/app/(app)/parties/[id]/polls/[pollId]/page.tsx:113
+  └─ castVoteAction(formData)                    src/server/actions/polls.ts:91
+       1. getCurrentUser()  → redirect('/login') if signed out
+       2. requireActiveParty(partyId, userId) → 404 unless ACTIVE membership
+       3. read hidden inputs: partyId, pollId, optionId
+       4. await castVote(...)                   src/server/polls.ts:117
+             - poll must belong to party and be OPEN      (DomainError POLL_CLOSED)
+             - option must belong to that poll            (DomainError BAD_OPTION)
+             - prisma.vote.upsert on (pollId,userId)      → one vote per member, changeable
+       5. DomainError is swallowed here (vote silently does nothing)
+       6. refreshPoll() → revalidatePath x3 (party, polls list, poll page)
+       7. redirect(pollPath) → the browser follows with a fresh RSC render
+```
+
+Every action follows that skeleton. The difference between actions is which guard it
+calls and how it surfaces failure:
+
+| Failure kind | How it is expressed | User sees |
+| --- | --- | --- |
+| Not signed in | `redirect('/login')` (actions may add `?next=`) | Login page; actions return you to `next` after sign-in |
+| Not a member / wrong role | `notFound()` → 404 | "Not found" page |
+| Validation | `ActionState { status: "error", fieldErrors }` | Inline field errors |
+| Business rule | `DomainError` caught in the action → `errorState(message)` | Form-level message |
+| Business rule with no form (plain `<form action>`) | `redirect('…?error=code')` | Notice banner read from `searchParams` |
+
+Forms either use `useActionState(action, idleState)` (needs per-field errors) or
+`<form action={voidAction}>` (fire-and-forget plus redirect). Both patterns exist;
+match the surrounding file.
+
+### 3. Where truth is written
+
+| Write | Service | Also updates |
+| --- | --- | --- |
+| Sign up / sign in | `actions/auth.ts` + `auth.createSession` | `Session` row, cookie |
+| Create / update party | `parties.createParty` / `updateParty` | `Party`, org `Membership` |
+| Join | `parties.joinByInviteToken` / `requestToJoinPublicParty` | `Membership` (ACTIVE or PENDING) |
+| Approve / decline / role | `parties.approveMembership` … | `Membership` |
+| Create / vote / add option | `polls.createPoll`, `castVote`, `addOption` | `Poll`, `PollOption`, `Vote` |
+| Close poll | `polls.closePoll` → `confirmWinner` | **transaction**: `Poll` + `Party.confirmedDate/Place` |
+| Reopen date poll | `polls.reopenDatePoll` | **transaction**: delete `Vote`s, `Poll` round/status, clear `Party.confirmedDate` |
+| Draw | `draw.runDraw` | **transaction**: delete old `Draw`+`DrawAssignment`, create new |
+| Password change | `actions/auth.ts` | `User.passwordHash` + revoke other `Session`s |
+
+## Domain model
+
+`prisma/schema.prisma` is the source of truth. Nine models:
+
+```
+User 1─┬─* Session                (opaque token hash, 30-day TTL)
+       ├─* Membership *─1 Party   (role: ORGANIZER|CO_ORGANIZER|MEMBER, status: ACTIVE|PENDING)
+       ├─* Vote *─1 PollOption    (one row per (poll,user) — the vote is changeable)
+       └─* DrawAssignment         (giver/receiver of one gift exchange)
+
+Party 1─┬─* Membership
+        ├─* Poll 1─* PollOption 1─* Vote
+        └─1 Draw 1─* DrawAssignment
+```
+
+Field semantics that are easy to get wrong:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `Party.visibility` | `String` | `PRIVATE` (invite link only) or `PUBLIC` (listed) |
+| `Party.joinPolicy` | `String` | `OPEN` or `APPROVAL`; forced to `OPEN` for private parties by `effectiveJoinPolicy` |
+| `Party.confirmedDate` | `String?` | `YYYY-MM-DD`, **not** a timestamp. Never apply a time zone |
+| `Party.confirmedPlace` | `String?` | Copied from the winning place-poll option label |
+| `Party.inviteToken` | `String @unique` | 16 random bytes, base64url (`newInviteToken`) |
+| `Membership.role` | `String` | The creator is `ORGANIZER`; it cannot be changed or transferred |
+| `Poll.round` | `Int` | Bumped by `reopenDatePoll`; drives the "round 2" title |
+| `Poll.confirmedOptionId` | `String?` | The winner; set only when a poll closes |
+| `PollOption.position` | `Int` | 0-based, unique per poll; new options append at max+1 |
+| `DrawAssignment` | — | `@@unique([drawId, giverId])` guarantees one gift per giver |
+
+"Enums" are plain strings because SQLite has no enum type. Their allowed values live in
+`src/lib/enums.ts` **only** — never inline a string union in a service or a page.
+
+## Invariants the system depends on
+
+These are enforced in code and, where possible, in the database. Breaking one is a bug
+even if the UI looks fine.
+
+1. **One date poll per party.** Partial unique index `poll_one_date_per_party`
+   (`prisma/migrations/20261203193000_one_date_poll_per_party/migration.sql`) plus a
+   pre-check in `createPoll` for a friendly message. Place/other polls are unlimited.
+2. **Non-members see 404, not 403.** `requireActiveParty` uses `notFound()`. Pending
+   members may see the party shell but not its polls, members, or details.
+3. **Closing a poll needs votes.** Zero votes → refuse (`no_votes`). A unique top count
+   closes immediately. A tie keeps the poll open and offers the organizer the tied
+   options (`confirmOption`).
+4. **Confirming a date or place is transactional** with closing the poll.
+5. **Reopening a date poll unpins the confirmed date** and deletes its votes; the
+   confirmed *place* is untouched.
+6. **The draw covers every ACTIVE member, nobody draws themselves, and it needs at
+   least two members.** Re-running deletes the old draw in the same transaction.
+7. **A member can read only their own assignment.** `getDrawSummary` deliberately
+   returns counts, not receivers.
+8. **`(partyId, userId)` is unique**; the P2002 race on join is caught and re-read
+   instead of surfacing an error.
+9. **Dates are strings.** Compare with `>=` on `YYYY-MM-DD`; sort with `localeCompare`.
+10. **Passwords never round-trip.** bcrypt cost 12; the session cookie stores a random
+    token and the DB stores only its SHA-256.
+
+## Cross-cutting concerns
+
+**Auth.** `src/server/auth.ts`. Cookie `pp_session` (`HttpOnly`, `SameSite=Lax`,
+`Secure` in production) holds 32 random bytes; `Session.tokenHash` holds SHA-256 of it.
+`getCurrentSession()` is read-only and safe in Server Components; `createSession` /
+`destroySession` write cookies and are Server-Action-only. Expired sessions are deleted
+lazily on read. Password changes call `revokeOtherSessions`.
+
+**Access.** `src/server/access.ts`. Three levels — `requireActiveParty` (any ACTIVE
+member), `requirePartyManager` (ORGANIZER or CO_ORGANIZER), `requirePartyLead`
+(ORGANIZER only). Role predicates live in `lib/enums.ts` (`canManageParty`,
+`isLeadOrganizer`). Pages *and* actions both call these: pages for rendering, actions
+because a page guard is not a security boundary for a POST.
+
+**Validation.** `zod` schemas in `src/lib/validation.ts` (auth) and
+`src/lib/party-validation.ts` (parties); a hand-written parser in
+`src/lib/poll-validation.ts` (it normalises poll options: sorting/deduping dates,
+trimming labels, enforcing 2–8 options, 100-char labels, 120-char topics).
+Validation never lives in a page. Actions translate a `ZodError` with
+`fieldErrorsFrom()` from `src/lib/action-state.ts`.
+
+**Errors.** `DomainError(code, message)` in `src/server/errors.ts` means "the user did
+something the rules forbid". Actions catch it and turn it into an `ActionState` message
+(forms) or a `?error=` redirect (plain forms). Anything else throws and becomes a 500 —
+which is correct, because it is a bug.
+
+**Caching and freshness.** All pages are dynamic (they read cookies). After a write,
+the action calls `revalidatePath` for every route that shows the changed data, then
+redirects. When adding a write, ask: *which pages show this?* and invalidate each one.
+`revalidatePath("/parties")` plus the specific party is the usual pair.
+
+**Rate limiting.** `src/server/rate-limit.ts`, in-memory, 10 failures per
+`username+IP` per 5 minutes, only on sign-in. Resets on restart. The test helper
+`resetAllRateLimits()` exists because the map is module state.
+
+**Time.** `todayIsoDate()` formats in the server's local zone. The MVP treats a party
+date as a plain calendar day; no UTC conversion anywhere.
+
+## Request lifecycle: a full example
+
+Creating a party and confirming a date:
+
+```
+1. GET /parties/new           → requireUser → <CreatePartyForm/> (client)
+2. submit                     → createPartyAction (actions/parties.ts:25)
+                                zod parse → createParty (server/parties.ts:21)
+                                Party + ORGANIZER Membership in one nested create
+                                revalidatePath('/parties') → redirect('/parties/<id>')
+3. GET /parties/<id>          → requireUser, getPartyMembership, members list
+4. GET /parties/<id>/polls/new → requirePartyManager → <PollForm/> (client)
+5. submit                     → createPollAction (actions/polls.ts:30)
+                                requirePartyManager → parsePollInput → createPoll
+                                (DATE: pre-check + partial unique index)
+                                revalidatePath x2 → redirect('/parties/<id>/polls/<pollId>')
+6. vote (member)              → castVoteAction → requireActiveParty → castVote
+7. close (manager)            → closePollAction → requirePartyManager → closePoll
+                                → confirmWinner transaction writes Party.confirmedDate
+                                → revalidatePath(party, polls, poll) → redirect(poll)
+8. GET /calendar              → requireUser → listConfirmedDates → month grid
+```
+
+## Where the architecture will push back
+
+These are deliberate MVP boundaries, not oversights. Confirm with the product owner
+before crossing them:
+
+- No `middleware.ts`; there is no global auth gate to extend.
+- No API routes; anything that needs a public HTTP endpoint is a new design decision.
+- No email/notifications, no real-time updates: the app is pull-only.
+- No way to leave or delete a party (`README.md` states this explicitly).
+- Single SQLite writer; anything long-running in a request will block writes.
+- In-memory rate limiting does not survive a restart or scale past one process.
