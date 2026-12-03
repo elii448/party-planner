@@ -17,6 +17,7 @@ import {
   castVoteAction,
   closePollAction,
   confirmOptionAction,
+  reopenDatePollAction,
 } from "@/server/actions/polls";
 import { requireUser } from "@/server/auth";
 import { findUserVote, getPoll, summarizePoll } from "@/server/polls";
@@ -257,6 +258,23 @@ export default async function PollPage({ params, searchParams }: PageProps) {
           )}
 
           <AddOptionForm partyId={id} pollId={poll.id} isDate={poll.type === "DATE"} />
+        </Card>
+      ) : null}
+
+      {canManage && !isOpen && poll.type === "DATE" ? (
+        <Card>
+          <h2 className="text-base font-semibold text-slate-900">Reschedule</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Reopening this poll unpins the confirmed date and clears every vote so
+            members can vote again. The new winner is confirmed when you close it.
+          </p>
+          <form action={reopenDatePollAction} className="mt-3">
+            <input type="hidden" name="partyId" value={id} />
+            <input type="hidden" name="pollId" value={poll.id} />
+            <button type="submit" className={smallButtonClass}>
+              Reopen date poll
+            </button>
+          </form>
         </Card>
       ) : null}
 

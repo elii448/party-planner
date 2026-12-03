@@ -14,6 +14,7 @@ import {
   closePoll,
   confirmOption,
   createPoll,
+  reopenDatePoll,
 } from "@/server/polls";
 
 function pollPath(partyId: string, pollId: string): string {
@@ -120,6 +121,25 @@ export async function closePollAction(formData: FormData): Promise<void> {
   if (result.status === "no_votes") {
     redirect(`${pollPath(partyId, pollId)}?error=no_votes`);
   }
+  redirect(pollPath(partyId, pollId));
+}
+
+export async function reopenDatePollAction(formData: FormData): Promise<void> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const partyId = String(formData.get("partyId") ?? "");
+  const pollId = String(formData.get("pollId") ?? "");
+  await requirePartyManager(partyId, user.id);
+
+  try {
+    await reopenDatePoll(partyId, pollId);
+  } catch (error) {
+    if (!(error instanceof DomainError)) throw error;
+  }
+
+  refreshPoll(partyId, pollId);
+  revalidatePath("/calendar");
   redirect(pollPath(partyId, pollId));
 }
 

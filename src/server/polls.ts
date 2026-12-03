@@ -240,6 +240,37 @@ export async function closePoll(
   return { status: "closed", confirmedLabel: winner.label, confirmedOptionId: winner.id };
 }
 
+/**
+ * Reschedules a party: the date poll reopens, every vote is discarded, the round
+ * advances, and the confirmed date is unpinned.
+ */
+export async function reopenDatePoll(partyId: string, pollId: string): Promise<void> {
+  const poll = await requirePoll(partyId, pollId);
+  if (poll.type !== "DATE") {
+    throw new DomainError("NOT_DATE_POLL", "Only a date poll can be reopened.");
+  }
+  if (poll.status === "OPEN") {
+    throw new DomainError("POLL_OPEN", "This date poll is already open.");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.vote.deleteMany({ where: { pollId } });
+    await tx.poll.update({
+      where: { id: pollId },
+      data: {
+        status: "OPEN",
+        confirmedOptionId: null,
+        closedAt: null,
+        round: { increment: 1 },
+      },
+    });
+    await tx.party.update({
+      where: { id: partyId },
+      data: { confirmedDate: null },
+    });
+  });
+}
+
 /** Used to break a tie: the organizer picks one of the tied options. */
 export async function confirmOption(
   partyId: string,
