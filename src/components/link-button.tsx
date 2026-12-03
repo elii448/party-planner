@@ -17,7 +17,7 @@ export function PrimaryLink({
   return (
     <Link
       href={href}
-      className={cn(base, "bg-indigo-600 text-white shadow-sm hover:bg-indigo-700", className)}
+      className={cn(base, "bg-brand text-on-brand shadow-sm hover:bg-brand-hover", className)}
     >
       {children}
     </Link>
@@ -38,7 +38,7 @@ export function SecondaryLink({
       href={href}
       className={cn(
         base,
-        "border border-slate-300 bg-white text-slate-700 shadow-xs hover:bg-slate-50",
+        "border border-line-strong bg-surface text-ink-muted shadow-xs hover:bg-surface-muted",
         className,
       )}
     >

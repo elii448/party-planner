@@ -24,7 +24,7 @@ Browser ──HTML form POST──▶ Next.js server action ──▶ service �
 | Mutations | Server Actions (`"use server"`) | No fetch calls, no REST layer, no client caches to invalidate by hand |
 | Database | SQLite via Prisma 6, file `prisma/dev.db` | Single writer; tests and E2E each use their own file under `/tmp` |
 | Auth | Opaque session cookie (`pp_session`), DB-backed | Every request does one indexed session lookup |
-| Styling | Tailwind CSS 4 utility classes inline | No CSS modules, no component library |
+| Styling | Tailwind CSS 4; colours are semantic tokens defined once in `src/app/globals.css` | No CSS modules, no component library; raw palette utilities are a bug |
 | Deployment | One Node process (`next start`) | In-memory rate limiting is per-process |
 
 There is **no `middleware.ts`**. Route protection is per-page (`requireUser`) and
@@ -59,7 +59,9 @@ src/components/*      Presentational components; ui.tsx is the design system
 - `lib/` imports only other `lib/` files (plus `zod`, `date-fns`). This is why it is
   cheap to unit test.
 - `components/ui.tsx` is the only place styling primitives are defined. If you need a
-  new visual primitive, add it there instead of repeating class strings.
+  new visual primitive, add it there instead of repeating class strings. The colour
+  vocabulary lives in `src/app/globals.css` as `--pp-*` tokens; primitives and pages
+  use it only through the generated utilities.
 
 ## Data flow
 
@@ -185,6 +187,9 @@ even if the UI looks fine.
 9. **Dates are strings.** Compare with `>=` on `YYYY-MM-DD`; sort with `localeCompare`.
 10. **Passwords never round-trip.** bcrypt cost 12; the session cookie stores a random
     token and the DB stores only its SHA-256.
+11. **Colours come only from the `--pp-*` tokens** in `src/app/globals.css`. A raw
+    palette utility (`bg-white`, `text-slate-700`) is a bug; `test/theme.test.ts` fails
+    on it.
 
 ## Cross-cutting concerns
 
@@ -199,6 +204,22 @@ member), `requirePartyManager` (ORGANIZER or CO_ORGANIZER), `requirePartyLead`
 (ORGANIZER only). Role predicates live in `lib/enums.ts` (`canManageParty`,
 `isLeadOrganizer`). Pages *and* actions both call these: pages for rendering, actions
 because a page guard is not a security boundary for a POST.
+
+**Theming.** Colours are semantic tokens, never palette utilities. `src/app/globals.css`
+declares 25 `--pp-*` variables three times — `:root` (light, the default),
+`[data-theme="medium"]`, and `[data-theme="dark"]` — plus one `@theme inline` block that
+maps them to Tailwind utilities (`--color-surface: var(--pp-surface)` → `bg-surface`,
+`text-ink-muted`, `border-line`). Because `@theme inline` emits `var(--pp-*)` instead of
+a literal colour, swapping `data-theme` repaints immediately. The chain is: `pp_theme`
+cookie → `getTheme()` in `src/server/theme.ts` (a `cache()`d `cookies()` read shared
+with `generateViewport`) → `data-theme` on `<html>` in `src/app/layout.tsx` → CSS
+variables → utilities. The cookie goes through `parseThemeCookie`, an allow-list that
+falls back to `light`, because a cookie is user input. It is deliberately **not**
+`HttpOnly`: the switch writes it and the preference is not a secret. The root layout is
+not re-rendered on client-side navigation, so `ThemeSwitch` sets
+`document.documentElement.dataset.theme` and the cookie itself — no `router.refresh()`,
+no round trip. `getTheme()` is the documented exception to the rule that only `auth.ts`
+and `access.ts` touch Next request APIs.
 
 **Validation.** `zod` schemas in `src/lib/validation.ts` (auth) and
 `src/lib/party-validation.ts` (parties); a hand-written parser in

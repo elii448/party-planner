@@ -16,7 +16,7 @@ export default async function NewPartyPage() {
       <div>
         <Link
           href="/parties"
-          className="text-sm font-medium text-slate-500 hover:text-slate-800"
+          className="text-sm font-medium text-ink-subtle hover:text-ink"
         >
           ← Back to parties
         </Link>

@@ -30,8 +30,9 @@ Legend: **RSC** = React Server Component, **CC** = client component (`"use clien
 | `*` | `src/app/not-found.tsx` | — | 404 page (also what non-members get) |
 
 Route groups: `(auth)` adds no chrome, `(app)` adds `requireUser` + header + bottom nav
-(`src/app/(app)/layout.tsx`). Root layout: `src/app/layout.tsx`; global styles:
-`src/app/globals.css` (Tailwind import + a few tokens).
+(`src/app/(app)/layout.tsx`). Root layout: `src/app/layout.tsx` (sets `data-theme` from
+the `pp_theme` cookie); global styles: `src/app/globals.css` (Tailwind import, the three
+`--pp-*` token blocks, and the `@theme inline` colour mapping).
 
 ## Server Actions — every write in the app
 
@@ -65,8 +66,9 @@ the client beyond its `ActionState`.
 | File | Exports | Notes |
 | --- | --- | --- |
 | `src/server/db.ts` | `prisma` | Singleton; reused across hot reloads |
-| `src/server/auth.ts` | `hashPassword`, `verifyPassword`, `hashSessionToken`, `issueSession`, `resolveSessionByToken`, `createSession`, `getCurrentSession`, `getCurrentUser`, `requireUser`, `destroySession`, `revokeOtherSessions`, `SESSION_COOKIE`, `SESSION_TTL_MS` | Only file besides `access.ts` that touches Next request APIs |
+| `src/server/auth.ts` | `hashPassword`, `verifyPassword`, `hashSessionToken`, `issueSession`, `resolveSessionByToken`, `createSession`, `getCurrentSession`, `getCurrentUser`, `requireUser`, `destroySession`, `revokeOtherSessions`, `SESSION_COOKIE`, `SESSION_TTL_MS` | One of only three files that touch Next request APIs — with `access.ts` and the deliberate `theme.ts` |
 | `src/server/access.ts` | `getPartyMembership`, `requireActiveParty`, `requirePartyManager`, `requirePartyLead`, `listPartyMembers`, `listPendingRequests`, `listMyParties`, `listPublicParties`, `findPartyByInviteToken` | The 404-not-403 boundary |
+| `src/server/theme.ts` | `getTheme` | `cache()`d `pp_theme` cookie read, shared by the root layout and `generateViewport`; deliberate request-API exception |
 | `src/server/parties.ts` | `newInviteToken`, `createParty`, `updateParty`, `joinByInviteToken`, `requestToJoinPublicParty`, `approveMembership`, `declineMembership`, `setMemberRole`, `countPendingRequests` | Membership lifecycle |
 | `src/server/polls.ts` | `listPolls`, `getPoll`, `findDatePoll`, `findOpenPlacePoll`, `createPoll`, `addOption`, `castVote`, `summarizePoll`, `findUserVote`, `closePoll`, `reopenDatePoll`, `confirmOption` | Active-poll queries, tallies, and the two transactions |
 | `src/server/draw.ts` | `derangeIds`, `runDraw`, `getDrawSummary`, `getMyAssignment`, `listMyDraws` | `derangeIds` is pure and unit-tested |
@@ -86,12 +88,14 @@ the client beyond its `ActionState`.
 | `src/lib/format.ts` | `parsePartyDate`, `formatPartyDate`, `formatShortDate`, `formatMonth`, `todayIsoDate`, `isIsoDate`, `currentMonthKey`, `shiftMonthKey` | Pages, poll parsing |
 | `src/lib/calendar.ts` | `WEEKDAY_LABELS`, `buildMonthGrid`, `chunkIntoWeeks`, `isMonthKey` | Calendar page/tests |
 | `src/lib/labels.ts` | `roleLabel`, `pollTitle`, `optionLabel` | Pages |
+| `src/lib/theme.ts` | `THEMES`, `Theme`, `DEFAULT_THEME`, `THEME_COOKIE`, `THEME_COOKIE_MAX_AGE`, `THEME_META`, `isTheme`, `parseThemeCookie`, `serializeThemeCookie` | Root layout, theme switch, tests |
 
 ## UI
 
 | File | Kind | Purpose |
 | --- | --- | --- |
-| `src/components/ui.tsx` | RSC primitives | `cn`, `inputClass`, `labelClass`, `primaryButtonClass`, `secondaryButtonClass`, `dangerButtonClass`, `smallButtonClass`, `iconButtonClass`, `cardClass`, `Field`, `TextareaField`, `RadioGroup`, `FormMessage`, `Card`, `PageHeader`, `Badge`, `EmptyState`, `Notice`, `DefinitionRow` |
+| `src/components/ui.tsx` | RSC primitives | `cn`, `inputClass` (base + exactly one border variant: normal or error), `labelClass`, `primaryButtonClass`, `secondaryButtonClass`, `dangerButtonClass`, `smallButtonClass`, `iconButtonClass`, `cardClass`, `Field`, `TextareaField`, `RadioGroup`, `FormMessage`, `Card` (`tone`: `surface`, `brand`, `success`), `PageHeader`, `Badge`, `EmptyState`, `Notice`, `DefinitionRow` |
+| `src/components/theme-switch.tsx` | CC | Three-way colour-theme radio group (light / medium / dark); sets `data-theme` and the `pp_theme` cookie, no server round trip |
 | `src/components/submit-button.tsx` | CC | `SubmitButton` — `useFormStatus` pending state; `inline` variant for card forms |
 | `src/components/app-nav.tsx` | CC | Fixed bottom nav: Parties / Calendar / Roulettes / Account |
 | `src/components/link-button.tsx` | RSC | `PrimaryLink`, `SecondaryLink` (link styled as a button) |
@@ -121,7 +125,7 @@ the client beyond its `ActionState`.
 | Add a poll type | `POLL_TYPES` in `src/lib/enums.ts` → `pollTitle`/`optionLabel` in `src/lib/labels.ts` → option rendering/validation → poll form UI → tests |
 | Touch the draw algorithm | `derangeIds` in `src/server/draw.ts` + `test/draw.test.ts` |
 | Change auth/session behaviour | `src/server/auth.ts` + `src/server/actions/auth.ts` + `test/auth.test.ts`; cookie flags are security-sensitive |
-| Change styling of a primitive | `src/components/ui.tsx` only |
+| Change the styling of a primitive | `src/components/ui.tsx` for the primitive; colours come from the `--pp-*` tokens in `src/app/globals.css` |
 | Add a test | functional: `test/<domain>.test.ts`; E2E: `e2e/<flow>.spec.ts` |
 | Change CI/runtime config | `next.config.ts`, `playwright.config.ts`, `vitest.config.mts`, `package.json` |
 
@@ -137,11 +141,13 @@ the client beyond its `ActionState`.
 | `test/polls.test.ts` | unit + functional | option parsing, one-date-poll rule, voting, closing, ties, adding options |
 | `test/rate-limit.test.ts` | unit | window, reset, entry cap |
 | `test/reopen.test.ts` | functional | reopen clears votes/unpins date, place untouched |
+| `test/theme.test.ts` | unit | cookie allow-list/serialisation, token parity and contrast, source scan for raw palette utilities |
 | `e2e/auth.spec.ts` | E2E | sign up → sign out → sign in → change password; validation |
 | `e2e/parties.spec.ts` | E2E | private invite-only join; public approval flow |
 | `e2e/polls.spec.ts` | E2E | row-created date/place polls, active-only list, revote/repoll, tie pick |
 | `e2e/draw.spec.ts` | E2E | organizer draws, member sees only own assignment |
 | `e2e/calendar.spec.ts` | E2E | confirmed date on calendar; reopen unpins it |
+| `e2e/theme.spec.ts` | E2E | server-rendered `data-theme`, JS-disabled first paint, switch + cookie persistence, three palettes, 390 px header |
 | `e2e/helpers.ts` | support | `signUp`, `createParty`, `uniqueUsername`, `E2E_BASE_URL` |
 | `test/factories.ts` | support | `createTestUser` (bcrypt cost 4 for speed) |
 | `test/db.ts` | support | `resetDatabase` (FK-safe truncation) |

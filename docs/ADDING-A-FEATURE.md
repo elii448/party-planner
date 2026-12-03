@@ -61,8 +61,13 @@ A feature is not done until all five layers agree, and the rule is tested at lay
    and catch `DomainError` → `errorState(error.message)`.
 7. **Surface.** RSC page renders from services; add the form as a CC only if it needs
    `useActionState` or `useFormStatus`. Use `Field`/`RadioGroup`/`Card`/`Badge` from
-   `components/ui.tsx`; use `SubmitButton` for pending states. Mobile-first at 390 px:
-   wide tables, hover-only affordances, and long inline rows break the layout.
+   `components/ui.tsx`; use `SubmitButton` for pending states. Colours use token
+   utilities only (`bg-surface`, `text-ink-muted`, `border-line`) — never a raw palette
+   utility such as `bg-white` or `text-slate-700`. A new colour needs a `--pp-*` token in
+   all three theme blocks in `src/app/globals.css`, **and** a `--color-*` entry in the
+   `@theme inline` block that maps it to a utility class; `test/theme.test.ts` enforces both
+   rules. Mobile-first at 390 px: wide tables, hover-only affordances, and long inline
+   rows break the layout.
 8. **Tests.** Functional test for the rule (happy + forbidden + edge), E2E for the flow
    if a human would notice it. See [`TESTING.md`](./TESTING.md).
 9. **Verify.** `pnpm typecheck && pnpm lint && pnpm test`, then the E2E spec you touched,
@@ -109,6 +114,7 @@ deliberate boundary: get agreement first, then:
 - [ ] Functional test for the rule; E2E for the flow
 - [ ] `pnpm typecheck`, `pnpm lint`, `pnpm test` clean; new E2E spec passes locally
 - [ ] Mobile 390×844 still fits (no horizontal overflow)
+- [ ] Works in all three themes (light / medium / dark)
 - [ ] `README.md` / `docs/` updated if behaviour or architecture changed
 
 ## Anti-patterns (reject these in review)

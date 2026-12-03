@@ -65,13 +65,13 @@ export default async function PollPage({ params, searchParams }: PageProps) {
       <div>
         <Link
           href={`/parties/${id}/polls`}
-          className="text-sm font-medium text-slate-500 hover:text-slate-800"
+          className="text-sm font-medium text-ink-subtle hover:text-ink"
         >
           ← Polls
         </Link>
 
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">{title}</h1>
           <Badge tone={isOpen ? "success" : "neutral"}>
             {isOpen ? "Open" : "Closed"}
           </Badge>
@@ -80,7 +80,7 @@ export default async function PollPage({ params, searchParams }: PageProps) {
           </Badge>
         </div>
 
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-ink-muted">
           {summary.totalVotes === 0
             ? "No votes yet"
             : `${summary.totalVotes} ${summary.totalVotes === 1 ? "vote" : "votes"}`}
@@ -88,23 +88,23 @@ export default async function PollPage({ params, searchParams }: PageProps) {
       </div>
 
       {!isOpen ? (
-        <Card className="border-emerald-200 bg-emerald-50">
-          <p className="text-sm font-semibold text-emerald-800">Winner</p>
-          <p className="mt-1 text-lg font-bold text-emerald-900">
+        <Card tone="success">
+          <p className="text-sm font-semibold text-success-fg">Winner</p>
+          <p className="mt-1 text-lg font-bold text-success-fg">
             {winner ? optionLabel(poll.type, winner.label) : "No winner recorded"}
           </p>
           {poll.type === "DATE" && isCurrentConfirmation ? (
-            <p className="mt-1 text-sm text-emerald-800">
+            <p className="mt-1 text-sm text-success-fg">
               This is the party&apos;s confirmed date.
             </p>
           ) : null}
           {poll.type === "PLACE" && isCurrentConfirmation ? (
-            <p className="mt-1 text-sm text-emerald-800">
+            <p className="mt-1 text-sm text-success-fg">
               This is the party&apos;s confirmed place.
             </p>
           ) : null}
           {winner && poll.type !== "OTHER" && !isCurrentConfirmation ? (
-            <p className="mt-1 text-sm text-emerald-800">
+            <p className="mt-1 text-sm text-success-fg">
               A later poll has since replaced this winner.
             </p>
           ) : null}
@@ -119,7 +119,7 @@ export default async function PollPage({ params, searchParams }: PageProps) {
 
       {isOpen ? (
         <Card>
-          <h2 className="text-base font-semibold text-slate-900">
+          <h2 className="text-base font-semibold text-ink">
             {myVote ? "Change your vote" : "Cast your vote"}
           </h2>
           <form action={castVoteAction} className="mt-3 space-y-3">
@@ -133,10 +133,10 @@ export default async function PollPage({ params, searchParams }: PageProps) {
                   <label
                     key={option.id}
                     className={cn(
-                      "flex cursor-pointer items-start gap-3 rounded-xl border bg-white p-3 transition",
+                      "flex cursor-pointer items-start gap-3 rounded-xl border bg-surface p-3 transition",
                       myVote === option.id
-                        ? "border-indigo-500 ring-2 ring-indigo-100"
-                        : "border-slate-200",
+                        ? "border-brand ring-2 ring-brand-soft"
+                        : "border-line",
                     )}
                   >
                     <input
@@ -145,9 +145,9 @@ export default async function PollPage({ params, searchParams }: PageProps) {
                       value={option.id}
                       required
                       defaultChecked={myVote === option.id}
-                      className="mt-1 h-4 w-4 accent-indigo-600"
+                      className="mt-1 h-4 w-4 accent-brand"
                     />
-                    <span className="text-sm font-medium text-slate-900">
+                    <span className="text-sm font-medium text-ink">
                       {optionLabel(poll.type, option.label)}
                     </span>
                   </label>
@@ -161,7 +161,7 @@ export default async function PollPage({ params, searchParams }: PageProps) {
           </form>
 
           {myVoteOption ? (
-            <p className="mt-3 text-sm text-slate-600">
+            <p className="mt-3 text-sm text-ink-muted">
               You voted for {optionLabel(poll.type, myVoteOption.label)}. You can change it
               until the poll closes.
             </p>
@@ -171,7 +171,7 @@ export default async function PollPage({ params, searchParams }: PageProps) {
 
       {showCounts ? (
         <Card>
-          <h2 className="text-base font-semibold text-slate-900">
+          <h2 className="text-base font-semibold text-ink">
             {isOpen ? "Live results (organizers only)" : "Results"}
           </h2>
           <ul className="mt-3 space-y-3">
@@ -187,31 +187,31 @@ export default async function PollPage({ params, searchParams }: PageProps) {
                     <span
                       className={cn(
                         "font-medium",
-                        isWinner ? "text-emerald-700" : "text-slate-800",
+                        isWinner ? "text-success-fg" : "text-ink",
                       )}
                     >
                       {optionLabel(poll.type, option.label)}
                       {isWinner ? " · winner" : ""}
                     </span>
-                    <span className="shrink-0 text-slate-500">
+                    <span className="shrink-0 text-ink-subtle">
                       {option.count} {option.count === 1 ? "vote" : "votes"} · {percent}%
                     </span>
                   </div>
                   <div
-                    className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100"
+                    className="mt-1 h-2 w-full overflow-hidden rounded-full bg-surface-muted"
                     role="img"
                     aria-label={`${percent}% of votes`}
                   >
                     <div
                       className={cn(
                         "h-full rounded-full",
-                        isWinner ? "bg-emerald-500" : "bg-indigo-500",
+                        isWinner ? "bg-success-fg" : "bg-brand",
                       )}
                       style={{ width: `${percent}%` }}
                     />
                   </div>
                   {canManage && option.voterNames.length > 0 ? (
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-ink-subtle">
                       {option.voterNames.join(", ")}
                     </p>
                   ) : null}
@@ -224,10 +224,10 @@ export default async function PollPage({ params, searchParams }: PageProps) {
 
       {canManage && isOpen ? (
         <Card>
-          <h2 className="text-base font-semibold text-slate-900">Organizer controls</h2>
+          <h2 className="text-base font-semibold text-ink">Organizer controls</h2>
 
           {summary.totalVotes === 0 ? (
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-ink-muted">
               No votes yet — members need to vote before there is a winner to confirm.
             </p>
           ) : summary.isTie ? (
@@ -242,12 +242,12 @@ export default async function PollPage({ params, searchParams }: PageProps) {
                   <li key={option.id}>
                     <form
                       action={confirmOptionAction}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-line bg-warning-soft p-3"
                     >
                       <input type="hidden" name="partyId" value={id} />
                       <input type="hidden" name="pollId" value={poll.id} />
                       <input type="hidden" name="optionId" value={option.id} />
-                      <span className="text-sm font-medium text-amber-900">
+                      <span className="text-sm font-medium text-warning-fg">
                         {optionLabel(poll.type, option.label)} · {option.count}{" "}
                         {option.count === 1 ? "vote" : "votes"}
                       </span>
@@ -275,8 +275,8 @@ export default async function PollPage({ params, searchParams }: PageProps) {
 
       {canManage && !isOpen && poll.type === "DATE" ? (
         <Card>
-          <h2 className="text-base font-semibold text-slate-900">Reschedule</h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <h2 className="text-base font-semibold text-ink">Reschedule</h2>
+          <p className="mt-1 text-sm text-ink-muted">
             Reopening this poll unpins the confirmed date and clears every vote so
             members can vote again. The new winner is confirmed when you close it.
           </p>
@@ -291,7 +291,7 @@ export default async function PollPage({ params, searchParams }: PageProps) {
       ) : null}
 
       {!canManage && isOpen ? (
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-ink-subtle">
           Results stay hidden until the organizer closes the poll.
         </p>
       ) : null}

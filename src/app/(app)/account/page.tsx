@@ -16,22 +16,22 @@ export default async function AccountPage() {
     <div className="space-y-6">
       <PageHeader title="Account" description="Your profile and password." />
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-        <dl className="divide-y divide-slate-100">
+      <section className="rounded-2xl border border-line bg-surface p-4 shadow-xs sm:p-5">
+        <dl className="divide-y divide-line-subtle">
           <div className="flex items-baseline justify-between gap-4 py-3 first:pt-0">
-            <dt className="text-sm text-slate-500">Name</dt>
-            <dd className="text-sm font-medium text-slate-900">{user.fullName}</dd>
+            <dt className="text-sm text-ink-subtle">Name</dt>
+            <dd className="text-sm font-medium text-ink">{user.fullName}</dd>
           </div>
           <div className="flex items-baseline justify-between gap-4 py-3 last:pb-0">
-            <dt className="text-sm text-slate-500">Username</dt>
-            <dd className="text-sm font-medium text-slate-900">@{user.username}</dd>
+            <dt className="text-sm text-ink-subtle">Username</dt>
+            <dd className="text-sm font-medium text-ink">@{user.username}</dd>
           </div>
         </dl>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-        <h2 className="text-base font-semibold text-slate-900">Change password</h2>
-        <p className="mt-1 mb-5 text-sm text-slate-600">
+      <section className="rounded-2xl border border-line bg-surface p-4 shadow-xs sm:p-5">
+        <h2 className="text-base font-semibold text-ink">Change password</h2>
+        <p className="mt-1 mb-5 text-sm text-ink-muted">
           Changing your password signs you out everywhere else.
         </p>
         <PasswordForm />

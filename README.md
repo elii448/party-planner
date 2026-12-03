@@ -34,6 +34,8 @@ levels, and debugging setup.
   winner is confirmed when the poll closes.
 - **Roulette** — the organizer runs a gift draw over all active members; each member
   sees only the name they are buying for. Redrawing replaces the previous draw.
+- **Themes** — switch the app between light, medium (a warm, dimmer paper tone), and
+  dark; the choice is remembered in this browser.
 
 ## Stack
 
@@ -136,8 +138,8 @@ design.
 src/app/                 routes (auth pages, signed-in pages, API-less server actions)
 src/server/              services: db, auth, access, parties, polls, draw, calendar
 src/server/actions/      server actions, one thin layer per domain
-src/components/          UI primitives, navigation, invite link
-src/lib/                 enums, validation, formatting, calendar grid
+src/components/          UI primitives, navigation, invite link, theme switch
+src/lib/                 enums, validation, formatting, calendar grid, theme
 prisma/                  schema, migrations, seed
 test/                    Vitest suites against a temporary SQLite database
 e2e/                     Playwright specs (mobile viewport)

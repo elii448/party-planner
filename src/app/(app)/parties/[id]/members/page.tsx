@@ -43,30 +43,30 @@ export default async function MembersPage({ params }: PageProps) {
       <div>
         <Link
           href={`/parties/${id}`}
-          className="text-sm font-medium text-slate-500 hover:text-slate-800"
+          className="text-sm font-medium text-ink-subtle hover:text-ink"
         >
           ← {access.party.name}
         </Link>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">Members</h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink">Members</h1>
+        <p className="mt-1 text-sm text-ink-muted">
           {members.length} {members.length === 1 ? "member" : "members"}
           {pending.length > 0 ? ` · ${pending.length} waiting for approval` : ""}
         </p>
       </div>
 
       <Card>
-        <h2 className="text-base font-semibold text-slate-900">Join requests</h2>
+        <h2 className="text-base font-semibold text-ink">Join requests</h2>
         {pending.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">No pending requests.</p>
+          <p className="mt-2 text-sm text-ink-subtle">No pending requests.</p>
         ) : (
-          <ul className="mt-2 divide-y divide-slate-100">
+          <ul className="mt-2 divide-y divide-line-subtle">
             {pending.map((request) => (
               <li key={request.membershipId} className="space-y-2 py-3 first:pt-0 last:pb-0">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium break-words text-slate-900">
+                  <p className="text-sm font-medium break-words text-ink">
                     {request.fullName}
                   </p>
-                  <p className="text-xs break-words text-slate-500">@{request.username}</p>
+                  <p className="text-xs break-words text-ink-subtle">@{request.username}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <form action={approveMemberAction}>
@@ -99,8 +99,8 @@ export default async function MembersPage({ params }: PageProps) {
       </Card>
 
       <Card>
-        <h2 className="text-base font-semibold text-slate-900">Everyone</h2>
-        <ul className="mt-2 divide-y divide-slate-100">
+        <h2 className="text-base font-semibold text-ink">Everyone</h2>
+        <ul className="mt-2 divide-y divide-line-subtle">
           {members.map((member) => {
             const isSelf = member.userId === user.id;
             const isCreator = member.role === "ORGANIZER";
@@ -110,11 +110,11 @@ export default async function MembersPage({ params }: PageProps) {
               <li key={member.userId} className="space-y-2 py-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium break-words text-slate-900">
+                    <p className="text-sm font-medium break-words text-ink">
                       {member.fullName}
-                      {isSelf ? <span className="ml-1 text-slate-400">(you)</span> : null}
+                      {isSelf ? <span className="ml-1 text-ink-subtle">(you)</span> : null}
                     </p>
-                    <p className="text-xs break-words text-slate-500">@{member.username}</p>
+                    <p className="text-xs break-words text-ink-subtle">@{member.username}</p>
                   </div>
                   <Badge
                     tone={

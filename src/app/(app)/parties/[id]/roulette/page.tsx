@@ -36,12 +36,12 @@ export default async function RoulettePage({ params, searchParams }: PageProps) 
       <div>
         <Link
           href={`/parties/${id}`}
-          className="text-sm font-medium text-slate-500 hover:text-slate-800"
+          className="text-sm font-medium text-ink-subtle hover:text-ink"
         >
           ← {access.party.name}
         </Link>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">Roulette</h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink">Roulette</h1>
+        <p className="mt-1 text-sm text-ink-muted">
           The exchange-gift draw for this party.
         </p>
       </div>
@@ -74,15 +74,15 @@ export default async function RoulettePage({ params, searchParams }: PageProps) 
       ) : (
         <>
           {myAssignment ? (
-            <Card className="border-indigo-200 bg-indigo-50">
-              <p className="text-sm font-semibold text-indigo-800">
+            <Card tone="brand">
+              <p className="text-sm font-semibold text-brand-text">
                 You are buying a gift for
               </p>
-              <p className="mt-1 text-2xl font-bold text-indigo-950">
+              <p className="mt-1 text-2xl font-bold text-brand-text">
                 {myAssignment.receiverName}
               </p>
-              <p className="text-sm text-indigo-800">@{myAssignment.receiverUsername}</p>
-              <p className="mt-3 text-sm text-indigo-700">
+              <p className="text-sm text-brand-text">@{myAssignment.receiverUsername}</p>
+              <p className="mt-3 text-sm text-brand-text">
                 Keep it to yourself — nobody else can see this.
               </p>
             </Card>
@@ -93,29 +93,29 @@ export default async function RoulettePage({ params, searchParams }: PageProps) 
           )}
 
           <Card>
-            <h2 className="text-base font-semibold text-slate-900">Draw status</h2>
-            <dl className="mt-2 divide-y divide-slate-100 text-sm">
+            <h2 className="text-base font-semibold text-ink">Draw status</h2>
+            <dl className="mt-2 divide-y divide-line-subtle text-sm">
               <div className="flex items-baseline justify-between gap-3 py-2 first:pt-0">
-                <dt className="text-slate-500">Drawn</dt>
-                <dd className="font-medium text-slate-900">
+                <dt className="text-ink-subtle">Drawn</dt>
+                <dd className="font-medium text-ink">
                   {format(draw.createdAt, "d MMM yyyy")}
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3 py-2">
-                <dt className="text-slate-500">Run by</dt>
-                <dd className="font-medium text-slate-900">{draw.createdBy.fullName}</dd>
+                <dt className="text-ink-subtle">Run by</dt>
+                <dd className="font-medium text-ink">{draw.createdBy.fullName}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3 py-2 last:pb-0">
-                <dt className="text-slate-500">Participants</dt>
-                <dd className="font-medium text-slate-900">
+                <dt className="text-ink-subtle">Participants</dt>
+                <dd className="font-medium text-ink">
                   {draw._count.assignments}
                 </dd>
               </div>
             </dl>
 
             {canManage ? (
-              <div className="mt-4 border-t border-slate-100 pt-4">
-                <p className="text-sm text-slate-600">
+              <div className="mt-4 border-t border-line-subtle pt-4">
+                <p className="text-sm text-ink-muted">
                   Running the draw again gives everyone a new name and replaces the
                   current assignment.
                 </p>

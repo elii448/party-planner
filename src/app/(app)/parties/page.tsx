@@ -32,7 +32,7 @@ export default async function PartiesPage() {
       <section className="space-y-3" aria-labelledby="my-parties-heading">
         <h2
           id="my-parties-heading"
-          className="text-sm font-semibold tracking-wide text-slate-500 uppercase"
+          className="text-sm font-semibold tracking-wide text-ink-subtle uppercase"
         >
           Your parties
         </h2>
@@ -51,12 +51,12 @@ export default async function PartiesPage() {
                 <li key={party.id}>
                   <Link
                     href={`/parties/${party.id}`}
-                    className="block rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-indigo-300 hover:shadow-sm"
+                    className="block rounded-2xl border border-line bg-surface p-4 shadow-xs transition hover:border-brand-soft-line hover:shadow-sm"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="truncate font-semibold text-slate-900">{party.name}</p>
-                        <p className="mt-0.5 text-sm text-slate-500">
+                        <p className="truncate font-semibold text-ink">{party.name}</p>
+                        <p className="mt-0.5 text-sm text-ink-subtle">
                           Organized by {party.organizerName} · {party.activeMemberCount}{" "}
                           {party.activeMemberCount === 1 ? "member" : "members"}
                         </p>
@@ -76,17 +76,17 @@ export default async function PartiesPage() {
                         ) : null}
                       </div>
                     </div>
-                    <dl className="mt-3 grid gap-1 text-sm text-slate-600">
+                    <dl className="mt-3 grid gap-1 text-sm text-ink-muted">
                       <div className="flex gap-2">
-                        <dt className="text-slate-400">Date</dt>
-                        <dd className={date ? "font-medium text-slate-800" : ""}>
+                        <dt className="text-ink-subtle">Date</dt>
+                        <dd className={date ? "font-medium text-ink" : ""}>
                           {date ?? "Not confirmed"}
                         </dd>
                       </div>
                       <div className="flex gap-2">
-                        <dt className="text-slate-400">Place</dt>
+                        <dt className="text-ink-subtle">Place</dt>
                         <dd
-                          className={party.confirmedPlace ? "font-medium text-slate-800" : ""}
+                          className={party.confirmedPlace ? "font-medium text-ink" : ""}
                         >
                           {party.confirmedPlace ?? "Not confirmed"}
                         </dd>
@@ -103,13 +103,13 @@ export default async function PartiesPage() {
       <section className="space-y-3" aria-labelledby="public-parties-heading">
         <h2
           id="public-parties-heading"
-          className="text-sm font-semibold tracking-wide text-slate-500 uppercase"
+          className="text-sm font-semibold tracking-wide text-ink-subtle uppercase"
         >
           Public parties
         </h2>
 
         {publicParties.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-300 bg-white/60 px-4 py-6 text-center text-sm text-slate-600">
+          <p className="rounded-2xl border border-dashed border-line-strong bg-surface/60 px-4 py-6 text-center text-sm text-ink-muted">
             No public parties to join right now.
           </p>
         ) : (
@@ -119,12 +119,12 @@ export default async function PartiesPage() {
               return (
                 <li
                   key={party.id}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                  className="rounded-2xl border border-line bg-surface p-4 shadow-xs"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-slate-900">{party.name}</p>
-                      <p className="mt-0.5 text-sm text-slate-500">
+                      <p className="truncate font-semibold text-ink">{party.name}</p>
+                      <p className="mt-0.5 text-sm text-ink-subtle">
                         Hosted by {party.organizerName} · {party.activeMemberCount}{" "}
                         {party.activeMemberCount === 1 ? "member" : "members"}
                       </p>
@@ -134,17 +134,17 @@ export default async function PartiesPage() {
                     </Badge>
                   </div>
 
-                  <dl className="mt-3 grid gap-1 text-sm text-slate-600">
+                  <dl className="mt-3 grid gap-1 text-sm text-ink-muted">
                     <div className="flex gap-2">
-                      <dt className="text-slate-400">Date</dt>
-                      <dd className={date ? "font-medium text-slate-800" : ""}>
+                      <dt className="text-ink-subtle">Date</dt>
+                      <dd className={date ? "font-medium text-ink" : ""}>
                         {date ?? "Not confirmed"}
                       </dd>
                     </div>
                     <div className="flex gap-2">
-                      <dt className="text-slate-400">Place</dt>
+                      <dt className="text-ink-subtle">Place</dt>
                       <dd
-                        className={party.confirmedPlace ? "font-medium text-slate-800" : ""}
+                        className={party.confirmedPlace ? "font-medium text-ink" : ""}
                       >
                         {party.confirmedPlace ?? "Not confirmed"}
                       </dd>

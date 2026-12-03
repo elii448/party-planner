@@ -1,9 +1,136 @@
 @import "tailwindcss";
 
+/*
+ * Colours are semantic tokens, never raw palette utilities.
+ *
+ * Raw values live once, in the three blocks below (`:root` = light). Everything
+ * else — components and pages — uses the generated utilities (`bg-surface`,
+ * `text-ink-muted`, `border-line`, …). `@theme inline` is what makes that work
+ * at runtime: it emits `var(--pp-*)` into each utility instead of inlining a
+ * literal colour, so swapping `data-theme` on <html> repaints immediately.
+ *
+ * Never redefine Tailwind's own `--color-slate-*` / `--color-indigo-*`: an
+ * unmigrated utility must stay visibly wrong rather than silently follow a theme.
+ */
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-page: var(--pp-page);
+  --color-surface: var(--pp-surface);
+  --color-surface-muted: var(--pp-surface-muted);
+  --color-line: var(--pp-line);
+  --color-line-subtle: var(--pp-line-subtle);
+  --color-line-strong: var(--pp-line-strong);
+  --color-ink: var(--pp-ink);
+  --color-ink-muted: var(--pp-ink-muted);
+  --color-ink-subtle: var(--pp-ink-subtle);
+  --color-focus: var(--pp-focus);
+  --color-brand: var(--pp-brand);
+  --color-brand-hover: var(--pp-brand-hover);
+  --color-on-brand: var(--pp-on-brand);
+  --color-brand-soft: var(--pp-brand-soft);
+  --color-brand-soft-line: var(--pp-brand-soft-line);
+  --color-brand-text: var(--pp-brand-text);
+  --color-success-soft: var(--pp-success-soft);
+  --color-success-line: var(--pp-success-line);
+  --color-success-fg: var(--pp-success-fg);
+  --color-warning-soft: var(--pp-warning-soft);
+  --color-warning-line: var(--pp-warning-line);
+  --color-warning-fg: var(--pp-warning-fg);
+  --color-danger-soft: var(--pp-danger-soft);
+  --color-danger-line: var(--pp-danger-line);
+  --color-danger-fg: var(--pp-danger-fg);
+}
+
+/* Light — the default, and the palette the app had before themes existed. */
+:root {
+  color-scheme: light;
+  --pp-page: #f8fafc;
+  --pp-surface: #ffffff;
+  --pp-surface-muted: #f1f5f9;
+  --pp-line: #e2e8f0;
+  --pp-line-subtle: #f1f5f9;
+  --pp-line-strong: #cbd5e1;
+  --pp-ink: #0f172a;
+  --pp-ink-muted: #475569;
+  --pp-ink-subtle: #5a6577;
+  --pp-focus: #6366f1;
+  --pp-brand: #4f46e5;
+  --pp-brand-hover: #4338ca;
+  --pp-on-brand: #ffffff;
+  --pp-brand-soft: #eef2ff;
+  --pp-brand-soft-line: #c7d2fe;
+  --pp-brand-text: #4338ca;
+  --pp-success-soft: #ecfdf5;
+  --pp-success-line: #a7f3d0;
+  --pp-success-fg: #047857;
+  --pp-warning-soft: #fffbeb;
+  --pp-warning-line: #fde68a;
+  --pp-warning-fg: #92400e;
+  --pp-danger-soft: #fff1f2;
+  --pp-danger-line: #fecdd3;
+  --pp-danger-fg: #be123c;
+}
+
+/* Medium — a warm, dimmer paper tone: softer than white, lighter than dark. */
+[data-theme="medium"] {
+  color-scheme: light;
+  --pp-page: #efe6d8;
+  --pp-surface: #f7f0e5;
+  --pp-surface-muted: #e6dbc9;
+  --pp-line: #d9cab4;
+  --pp-line-subtle: #e8dcc9;
+  --pp-line-strong: #94846b;
+  --pp-ink: #241d15;
+  --pp-ink-muted: #5b4c3a;
+  --pp-ink-subtle: #6b5a45;
+  --pp-focus: #4338ca;
+  --pp-brand: #4338ca;
+  --pp-brand-hover: #3730a3;
+  --pp-on-brand: #ffffff;
+  --pp-brand-soft: #ece4f7;
+  --pp-brand-soft-line: #cabfe0;
+  --pp-brand-text: #3730a3;
+  --pp-success-soft: #e7f0df;
+  --pp-success-line: #c3d6b3;
+  --pp-success-fg: #35602a;
+  --pp-warning-soft: #f7e8c8;
+  --pp-warning-line: #e2c68e;
+  --pp-warning-fg: #7a4b0a;
+  --pp-danger-soft: #f6e3e2;
+  --pp-danger-line: #e3bfbd;
+  --pp-danger-fg: #8f1d33;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --pp-page: #101217;
+  --pp-surface: #171a21;
+  --pp-surface-muted: #1f242d;
+  --pp-line: #2b313c;
+  --pp-line-subtle: #232830;
+  --pp-line-strong: #66707f;
+  --pp-ink: #ececf0;
+  --pp-ink-muted: #b6bcc9;
+  --pp-ink-subtle: #9aa3b2;
+  --pp-focus: #a5b4fc;
+  --pp-brand: #4f46e5;
+  --pp-brand-hover: #4338ca;
+  --pp-on-brand: #ffffff;
+  --pp-brand-soft: #262a3d;
+  --pp-brand-soft-line: #3b3f5c;
+  --pp-brand-text: #c7c9ff;
+  --pp-success-soft: #1c2a22;
+  --pp-success-line: #2f4a3b;
+  --pp-success-fg: #86d9a8;
+  --pp-warning-soft: #2b2418;
+  --pp-warning-line: #4a3d22;
+  --pp-warning-fg: #f0c674;
+  --pp-danger-soft: #2e1c20;
+  --pp-danger-line: #4d2b32;
+  --pp-danger-fg: #fda4af;
 }
 
 @layer base {
@@ -12,12 +139,12 @@
   }
 
   body {
-    background-color: var(--color-slate-50);
-    color: var(--color-slate-900);
+    background-color: var(--pp-page);
+    color: var(--pp-ink);
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-indigo-500);
+    outline: 2px solid var(--pp-focus);
     outline-offset: 2px;
   }
 }

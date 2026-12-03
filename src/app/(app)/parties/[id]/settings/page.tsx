@@ -20,14 +20,14 @@ export default async function PartySettingsPage({ params }: PageProps) {
       <div>
         <Link
           href={`/parties/${id}`}
-          className="text-sm font-medium text-slate-500 hover:text-slate-800"
+          className="text-sm font-medium text-ink-subtle hover:text-ink"
         >
           ← {access.party.name}
         </Link>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink">
           Party settings
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-ink-muted">
           Only you (the organizer) can change these.
         </p>
       </div>
