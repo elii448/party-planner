@@ -28,7 +28,7 @@ import {
   verifyPassword,
 } from "@/server/auth";
 import { prisma } from "@/server/db";
-import { MailConfigError } from "@/server/mail";
+import { checkMailConfig, MailConfigError } from "@/server/mail";
 import { requestPasswordReset, resetPasswordWithToken } from "@/server/password-reset";
 import { rateLimit, resetRateLimit } from "@/server/rate-limit";
 
@@ -245,6 +245,18 @@ export async function requestPasswordResetAction(
   }
   if (origin.normalised) {
     console.warn(`password reset: APP_ORIGIN normalised to ${origin.normalised}`);
+  }
+
+  // Checked before the address is looked up: a transport that cannot deliver must
+  // refuse every address identically, or only the accounts that exist would fail.
+  const mail = checkMailConfig();
+  if (!mail.ok) {
+    console.error(`password reset is unavailable: ${mail.reason}`);
+    return errorState(
+      "Password reset is unavailable right now. Please try again later.",
+      undefined,
+      echo,
+    );
   }
 
   try {

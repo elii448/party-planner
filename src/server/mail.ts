@@ -50,7 +50,26 @@ function senderAddress(): string | undefined {
   return process.env.EMAIL_FROM?.trim() || process.env.MAIL_FROM?.trim() || undefined;
 }
 
-async function smtpTransport(message: MailMessage): Promise<void> {
+/** Hosts reserved for documentation (RFC 2606/6761): no relay can live there. */
+const DOCUMENTATION_HOSTS = [
+  "example.com",
+  "example.net",
+  "example.org",
+  "example",
+  "invalid",
+  "test",
+  "localhost",
+];
+
+function isDocumentationHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  return DOCUMENTATION_HOSTS.some(
+    (reserved) => host === reserved || host.endsWith(`.${reserved}`),
+  );
+}
+
+/** The SMTP settings, validated. Throws MailConfigError when they cannot work. */
+function smtpConfig(): { parsed: URL; from: string } {
   const url = process.env.SMTP_URL?.trim();
   const from = senderAddress();
   if (!url) throw new MailConfigError("SMTP_URL must be set when MAIL_TRANSPORT=smtp.");
@@ -66,6 +85,22 @@ async function smtpTransport(message: MailMessage): Promise<void> {
   if (parsed.protocol !== "smtp:" && parsed.protocol !== "smtps:") {
     throw new MailConfigError("SMTP_URL must start with smtp:// or smtps://.");
   }
+
+  // `.env.example` shows `smtp.example.com`, which is a placeholder, not a relay.
+  // Dialling it turns a configuration mistake into a DNS error, and a DNS error is
+  // a delivery fault the action must swallow — which is exactly how a deployment
+  // ends up telling readers a link was sent when nothing left the building.
+  if (isDocumentationHost(parsed.hostname)) {
+    throw new MailConfigError(
+      `SMTP_URL points at ${parsed.hostname}, a documentation host that cannot receive mail. Set SMTP_URL to the real relay, or use RESEND_API_KEY instead.`,
+    );
+  }
+
+  return { parsed, from };
+}
+
+async function smtpTransport(message: MailMessage): Promise<void> {
+  const { parsed, from } = smtpConfig();
 
   const port = parsed.port ? Number(parsed.port) : parsed.protocol === "smtps:" ? 465 : 587;
 
@@ -101,11 +136,17 @@ const RESEND_TIMEOUT_MS = 5_000;
  * HTTP API transport, preferred on serverless hosts: there is no SMTP handshake
  * to keep alive inside a function that stops once it responds.
  */
-async function resendTransport(message: MailMessage): Promise<void> {
+/** The Resend settings, validated. Throws MailConfigError when they cannot work. */
+function resendConfig(): { apiKey: string; from: string } {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = senderAddress();
   if (!apiKey) throw new MailConfigError("RESEND_API_KEY must be set when MAIL_TRANSPORT=resend.");
   if (!from) throw new MailConfigError("EMAIL_FROM must be set when MAIL_TRANSPORT=resend.");
+  return { apiKey, from };
+}
+
+async function resendTransport(message: MailMessage): Promise<void> {
+  const { apiKey, from } = resendConfig();
 
   const response = await fetch(RESEND_ENDPOINT, {
     method: "POST",
@@ -165,6 +206,27 @@ export function resolveTransport(): Transport {
   if (process.env.RESEND_API_KEY?.trim()) return resendTransport;
 
   return smtpTransport;
+}
+
+/**
+ * Validates the selected transport without sending anything. The action calls
+ * this before it looks an address up: a configuration that cannot deliver must
+ * answer every address the same way, or only the accounts that exist would fail,
+ * which is an enumeration oracle. A reason is meant for the server log.
+ */
+export function checkMailConfig(): { ok: true } | { ok: false; reason: string } {
+  try {
+    const transport = resolveTransport();
+    if (transport === smtpTransport) smtpConfig();
+    else if (transport === resendTransport) resendConfig();
+    else if (process.env.NODE_ENV === "production") {
+      return { ok: false, reason: "the outbox transport must never be used in production." };
+    }
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof MailConfigError) return { ok: false, reason: error.message };
+    throw error;
+  }
 }
 
 export type PasswordResetEmail = {

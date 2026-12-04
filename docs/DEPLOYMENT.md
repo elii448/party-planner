@@ -248,6 +248,25 @@ cannot — connect a separate database to Preview instead), or guard the migrate
 5. Deploy. In the build log, confirm `prisma generate` and `prisma migrate deploy` ran and
    `_prisma_migrations` was created.
 
+### "password reset mail failed" in the function log
+
+The form says "If that email is registered, we sent a link" and nothing arrives. That
+answer is deliberate — it must not reveal whether an account exists — so only the **log**
+tells the truth. `getaddrinfo ENOTFOUND smtp.example.com` (or `EBUSY`/`EDNS` on Vercel,
+which wraps the same failure) means the transport was configured with the placeholder from
+`.env.example`.
+
+- A documentation host as the mail host (`example.com`, `example.net`, `example.org`,
+  `.test`, `.invalid`, `localhost`) is refused *before* anything is dialled and logged as
+  `password reset is unavailable: SMTP_URL points at …`, identically for every address.
+  Replace it with the real relay.
+- On Vercel prefer Resend: set `RESEND_API_KEY` and `EMAIL_FROM`, and remove
+  `MAIL_TRANSPORT`/`SMTP_URL` so the key is selected automatically. A serverless function
+  is a poor home for an SMTP session anyway.
+- `EMAIL_FROM` must be on a domain verified with the provider, and not the
+  `resend.dev` test sender — that one only delivers to the account owner.
+- Redeploy: environment-variable edits do not reach an existing deployment.
+
 ### "APP_ORIGIN must be an absolute http(s) origin"
 
 The app refuses to build a reset link from an origin it cannot parse, because a forged
