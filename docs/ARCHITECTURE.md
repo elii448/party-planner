@@ -129,17 +129,19 @@ match the surrounding file.
 | Draw | `draw.runDraw` | **transaction**: delete old `Draw`+`DrawAssignment`, create new |
 | Password change | `actions/auth.ts` | `User.passwordHash` + revoke other `Session`s |
 | Password reset | `password-reset.ts` | **transaction**: `User.passwordHash`, delete every `Session`, delete the used token |
+| Tour progress | `tour.ts` (`beginTour`, `setTourStep`, `dismissTour`, `completeTour`) | `TourProgress` row only |
 
 ## Domain model
 
-`prisma/schema.prisma` is the source of truth. Ten models:
+`prisma/schema.prisma` is the source of truth. Eleven models:
 
 ```
 User 1─┬─* Session                (opaque token hash, 30-day TTL)
        ├─* PasswordResetToken     (sha256 of an emailed link token, 60-minute TTL)
        ├─* Membership *─1 Party   (role: ORGANIZER|CO_ORGANIZER|MEMBER, status: ACTIVE|PENDING)
        ├─* Vote *─1 PollOption    (one row per (poll,user) — the vote is changeable)
-       └─* DrawAssignment         (giver/receiver of one gift exchange)
+       ├─* DrawAssignment         (giver/receiver of one gift exchange)
+       └─1 TourProgress           (first-run tour step + status, one row per user)
 
 Party 1─┬─* Membership
         ├─* Poll 1─* PollOption 1─* Vote
@@ -197,6 +199,9 @@ even if the UI looks fine.
 12. **A reset link is single-use and hashed at rest.** Only the SHA-256 of the token is
     stored. The row is deleted inside the same transaction that changes the password,
     so a replayed link finds nothing, and every session is revoked.
+13. **Tour progress changes only through the tour.** Advancing, closing, and finishing
+    write `TourProgress`; nothing derives completion from parties, votes, or draws, so the
+    walkthrough never flags what a user did on their own.
 
 ## Cross-cutting concerns
 
@@ -227,6 +232,17 @@ not re-rendered on client-side navigation, so `ThemeSwitch` sets
 `document.documentElement.dataset.theme` and the cookie itself — no `router.refresh()`,
 no round trip. `getTheme()` is the documented exception to the rule that only `auth.ts`
 and `access.ts` touch Next request APIs.
+
+**First-run tour.** `src/lib/tour.ts` is the single ordered list of steps; a step id
+is persisted, never an index, so reordering cannot move a user. `TourProgress` (one row
+per user, cascade on delete) holds the step and a status from `TOUR_STATUSES` in
+`src/lib/enums.ts`: a missing row means never started, `PENDING` auto-opens, and
+`IN_PROGRESS` / `DISMISSED` / `COMPLETED` never auto-open again. `(app)/layout.tsx`
+reads the row plus the user's first ACTIVE membership and resolves the plan; a step whose
+gate (party, manager, lead) is unmet becomes an explainer instead of a 404. The overlay is
+deliberately non-modal — no scrim, no focus trap — and its four actions only write the
+resume row. Demo seed users start `COMPLETED`; `e2e/helpers.ts` closes the tour after
+sign-up unless the spec opts in.
 
 **Validation.** `zod` schemas in `src/lib/validation.ts` (auth) and
 `src/lib/party-validation.ts` (parties); a hand-written parser in

@@ -36,6 +36,10 @@ levels, and debugging setup.
   sees only the name they are buying for. Redrawing replaces the previous draw.
 - **Themes** — switch the app between light, medium (a warm, dimmer paper tone), and
   dark; the choice is remembered in this browser.
+- **First-run tour** — a new account gets a short, resumable walkthrough of every
+  signed-in feature. Closing it keeps the place, and "Take the tour" on the party list or
+  account page resumes it. Login, sign-up, and password reset are deliberately not
+  toured, and the tour never marks steps the user did on their own.
 
 ## Stack
 
