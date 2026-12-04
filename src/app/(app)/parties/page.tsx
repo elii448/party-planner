@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PrimaryLink } from "@/components/link-button";
+import { TourTrigger } from "@/components/tour";
 import { Badge, EmptyState, PageHeader, secondaryButtonClass } from "@/components/ui";
 import { formatPartyDate } from "@/lib/format";
 import { listMyParties, listPublicParties } from "@/server/access";
@@ -28,6 +29,10 @@ export default async function PartiesPage() {
           </PrimaryLink>
         }
       />
+
+      <div className="flex justify-end">
+        <TourTrigger />
+      </div>
 
       <section className="space-y-3" aria-labelledby="my-parties-heading">
         <h2

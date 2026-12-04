@@ -60,10 +60,15 @@ the `pp_theme` cookie); global styles: `src/app/globals.css` (Tailwind import, t
 | `reopenDatePollAction` | `.../polls.ts:127` | `requirePartyManager` | `reopenDatePoll` |
 | `confirmOptionAction` | `.../polls.ts:146` | `requirePartyManager` | `confirmOption` |
 | `runDrawAction` | `.../draw.ts:11` | `requirePartyManager` | `runDraw` |
+| `beginTourAction` | `.../tour.ts:23` | `getCurrentUser` | `beginTour` |
+| `setTourStepAction` | `.../tour.ts:31` | `getCurrentUser` | `setTourStep` |
+| `dismissTourAction` | `.../tour.ts:39` | `getCurrentUser` | `dismissTour` |
+| `completeTourAction` | `.../tour.ts:47` | `getCurrentUser` | `completeTour` |
 
 All of them end with `revalidatePath(...)` and a `redirect(...)` (except the auth
-actions that return `ActionState` after a password change). No action returns data to
-the client beyond its `ActionState`.
+actions that return `ActionState` after a password change, and the four tour actions,
+which are fire-and-forget writes from the overlay). No action returns data to the
+client beyond its `ActionState`.
 
 ## Services
 
@@ -81,6 +86,7 @@ the client beyond its `ActionState`.
 | `src/server/rate-limit.ts` | `rateLimit`, `resetRateLimit`, `resetAllRateLimits`, `rateLimitEntryCount` | In-memory, single process, bounded map |
 | `src/server/mail.ts` | `sendPasswordResetEmail`, `resolveTransport`, `DEFAULT_OUTBOX_PATH` | SMTP or outbox, chosen per call; the outbox is refused in production |
 | `src/server/password-reset.ts` | `requestPasswordReset`, `isResetTokenUsable`, `resetPasswordWithToken`, `RESET_TOKEN_TTL_MINUTES` | Hashed single-use tokens; revocation transaction |
+| `src/server/tour.ts` | `getTourProgress`, `getTourFacts`, `beginTour`, `setTourStep`, `dismissTour`, `completeTour` | Per-account resume row; conditional PENDING -> IN_PROGRESS |
 
 ## Pure modules (the cheap place to test logic)
 
@@ -95,6 +101,7 @@ the client beyond its `ActionState`.
 | `src/lib/calendar.ts` | `WEEKDAY_LABELS`, `buildMonthGrid`, `chunkIntoWeeks`, `isMonthKey` | Calendar page/tests |
 | `src/lib/labels.ts` | `roleLabel`, `pollTitle`, `optionLabel` | Pages |
 | `src/lib/theme.ts` | `THEMES`, `Theme`, `DEFAULT_THEME`, `THEME_COOKIE`, `THEME_COOKIE_MAX_AGE`, `THEME_META`, `isTheme`, `parseThemeCookie`, `serializeThemeCookie` | Root layout, theme switch, tests |
+| `src/lib/tour.ts` | `TOUR_STEP_IDS`, `TOUR_STEPS`, `resolveTourPlan`, `normalizeTourStepId`, `tourStepIndex`, `nextTourIndex`, `previousTourIndex` | Tour overlay, layout, tests |
 
 ## UI
 
@@ -107,6 +114,7 @@ the client beyond its `ActionState`.
 | `src/components/link-button.tsx` | RSC | `PrimaryLink`, `SecondaryLink` (link styled as a button) |
 | `src/components/invite-link.tsx` | CC | Read-only invite URL + copy button (`#invite-link` id is used by E2E) |
 | `src/app/(app)/**/*-form.tsx` | CC | `CreatePartyForm`, `PollForm`, `AddOptionForm`, `SettingsForm`, `LoginForm`, `SignUpForm`, `PasswordForm` — each wraps a SA in `useActionState` |
+| `src/components/tour.tsx` | CC | `Tour` (non-modal step card) + `TourTrigger`; the trigger announces `pp:tour-open` |
 
 ## Database
 
@@ -134,6 +142,7 @@ the client beyond its `ActionState`.
 | Change the styling of a primitive | `src/components/ui.tsx` for the primitive; colours come from the `--pp-*` tokens in `src/app/globals.css` |
 | Add a test | functional: `test/<domain>.test.ts`; E2E: `e2e/<flow>.spec.ts` |
 | Change CI/runtime config | `next.config.ts`, `playwright.config.ts`, `vitest.config.mts`, `package.json` |
+| Change the first-run tour | `src/lib/tour.ts` (order + copy) -> `src/components/tour.tsx` (control) -> `test/tour.test.ts` + `e2e/tour.spec.ts` |
 
 ## Tests
 
@@ -160,7 +169,10 @@ the client beyond its `ActionState`.
 | `e2e/theme.spec.ts` | E2E | server-rendered `data-theme`, JS-disabled first paint, switch + cookie persistence, three palettes, 390 px header |
 | `e2e/password-reset.spec.ts` | E2E | enumeration-safe request, emailed link round trip, sign-out everywhere, single use |
 | `e2e/outbox.ts` | support | reads the dev server's mail outbox; the E2E inbox |
-| `e2e/helpers.ts` | support | `signUp`, `createParty`, `uniqueUsername`, `E2E_BASE_URL` |
+| `e2e/helpers.ts` | support | `signUp` (closes the auto-opened tour unless `keepTour`), `createParty`, `uniqueUsername`, `E2E_BASE_URL` |
+| `test/tour.test.ts` | unit | Step ids, gating, explainer fallback, start index, clamping |
+| `test/tour-progress.test.ts` | functional | Conditional transitions, stale-state normalisation, first active party facts |
+| `e2e/tour.spec.ts` | E2E | Auto-open, advance/navigate, close and resume, second-context resume, finish and replay |
 | `test/factories.ts` | support | `createTestUser` (bcrypt cost 4 for speed) |
 | `test/db.ts` | support | `resetDatabase` (FK-safe truncation) |
 | `test/database-urls.ts` | support | the three throwaway Postgres URLs (overridable by env) |

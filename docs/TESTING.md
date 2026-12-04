@@ -29,7 +29,7 @@ There is no Prettier config; formatting is by hand, matching surrounding code.
 ## 3. Functional and unit tests (Vitest)
 
 ```bash
-pnpm test                       # whole suite: 15 files, 113 tests
+pnpm test                       # whole suite: 17 files, 140 tests
 pnpm test:watch                 # watch mode
 pnpm exec vitest run test/polls.test.ts          # one file
 pnpm exec vitest run -t "reopen"                 # by test name
@@ -91,7 +91,7 @@ Rules of thumb:
 ## 4. End-to-end tests (Playwright)
 
 ```bash
-pnpm test:e2e                        # all 7 specs (20 tests), serial, ~2 min
+pnpm test:e2e                        # all 8 specs (25 tests), serial, ~2 min
 pnpm exec playwright test e2e/polls.spec.ts        # one file
 pnpm exec playwright test -g "tie"                 # by title
 pnpm exec playwright test --headed                 # watch it happen
@@ -120,9 +120,10 @@ PWDEBUG=1 pnpm exec playwright test -g "date poll" # inspector + pauses
 
 **Helpers** (`e2e/helpers.ts`):
 
-- `signUp(page, { prefix, fullName })` — unique username from time + counter, returns
-  `{ username, password, email }`. Always sign up fresh data; never reuse a fixed
-  account (the DB is reused between local runs).
+- `signUp(page, { prefix, fullName, keepTour })` — unique username from time + counter,
+  returns `{ username, password, email }`. It closes the tour a new account auto-opens;
+  `keepTour: true` is how `e2e/tour.spec.ts` drives the overlay. Always sign up fresh
+  data; never reuse a fixed account (the DB is reused between local runs).
 - `createParty(page, { name, details, visibility, joinPolicy })` — drives the real form
   and waits for the party heading.
 - Two-user flows: `const guestContext = await browser.newContext({ baseURL: E2E_BASE_URL })`
@@ -150,7 +151,8 @@ pnpm smoke --keep-db                         # keep the rows already in the smok
 against `party_planner_smoke`), signs in as `ada`/`party1234`, and visits: login,
 `/parties`, the party, polls, the closed poll, roulette, members, calendar, account,
 roulettes. The theme switch renders on the header and auth screens it visits, so the
-header must fit at 390 px. It fails on a missing element, a console/page error, or any
+header must fit at 390 px. The seeded demo accounts are tour-complete, so the
+auto-opened tour never covers these steps. It fails on a missing element, a console/page error, or any
 horizontal overflow at 390 px. It does **not** mutate data, so it is safe to run against a
 long-lived local server (it will, however, hit that server's database read-only).
 
