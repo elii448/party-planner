@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { SubmitButton } from "@/components/submit-button";
 import { Field, FormMessage, RadioGroup, TextareaField } from "@/components/ui";
@@ -9,6 +9,9 @@ import { createPartyAction } from "@/server/actions/parties";
 
 export function CreatePartyForm() {
   const [state, formAction] = useActionState(createPartyAction, idleState);
+  // Only rendered while the party is public, so the radio group stays uncontrolled
+  // and this state exists purely to decide whether the join policy is on screen.
+  const [visibility, setVisibility] = useState(state.values?.visibility ?? "PRIVATE");
 
   return (
     <form action={formAction} className="space-y-6" noValidate>
@@ -35,6 +38,7 @@ export function CreatePartyForm() {
         name="visibility"
         legend="Who can see it"
         defaultValue={state.values?.visibility ?? "PRIVATE"}
+        onChange={setVisibility}
         options={[
           {
             value: "PRIVATE",
@@ -49,24 +53,25 @@ export function CreatePartyForm() {
         ]}
       />
 
-      <RadioGroup
-        name="joinPolicy"
-        legend="How people join (public parties)"
-        hint="Private parties always join through the invite link."
-        defaultValue={state.values?.joinPolicy ?? "OPEN"}
-        options={[
-          {
-            value: "OPEN",
-            label: "Open join",
-            description: "Anyone who finds it can join right away.",
-          },
-          {
-            value: "APPROVAL",
-            label: "Approval required",
-            description: "You approve or decline each request.",
-          },
-        ]}
-      />
+      {visibility === "PUBLIC" ? (
+        <RadioGroup
+          name="joinPolicy"
+          legend="How people join (public parties)"
+          defaultValue={state.values?.joinPolicy ?? "OPEN"}
+          options={[
+            {
+              value: "OPEN",
+              label: "Open join",
+              description: "Anyone who finds it can join right away.",
+            },
+            {
+              value: "APPROVAL",
+              label: "Approval required",
+              description: "You approve or decline each request.",
+            },
+          ]}
+        />
+      ) : null}
 
       <FormMessage status={state.status} message={state.message} />
 

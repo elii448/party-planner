@@ -57,6 +57,39 @@ test("a private party is joined through the invite link only", async ({
   await guestContext.close();
 });
 
+test("public-only join options are hidden while the party is private", async ({
+  page,
+}) => {
+  await signUp(page, { prefix: "host", fullName: "Host Person" });
+  await page.goto("/parties/new");
+
+  const approvalOption = page.getByRole("radio", { name: /^Approval required/ });
+  const joinLegend = page.getByText("How people join (public parties)");
+
+  // Private is the default, so nothing public-only is on screen.
+  await expect(page.getByRole("radio", { name: /^Private/ })).toBeChecked();
+  await expect(joinLegend).toHaveCount(0);
+  await expect(approvalOption).toHaveCount(0);
+
+  // Choosing Public reveals the join policy.
+  await page.getByRole("radio", { name: /^Public/ }).check();
+  await expect(joinLegend).toBeVisible();
+  await expect(approvalOption).toBeVisible();
+
+  // Going back to Private hides it again, so no stale choice is submitted.
+  await approvalOption.check();
+  await page.getByRole("radio", { name: /^Private/ }).check();
+  await expect(approvalOption).toHaveCount(0);
+
+  // The party still persists as private with the server's default join policy.
+  const name = `Private After Public ${Date.now()}`;
+  await page.getByLabel("Party name").fill(name);
+  await page.getByRole("button", { name: "Create party" }).click();
+  await expect(page).toHaveURL(/\/parties\/[a-z0-9]+$/);
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await expect(page.getByText("Private", { exact: true })).toBeVisible();
+});
+
 test("public approval parties wait for the organizer", async ({ page, browser }) => {
   const partyName = `Public Party ${Date.now()}`;
   await signUp(page, { prefix: "host", fullName: "Host Person" });
