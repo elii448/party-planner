@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { rateLimit, resetAllRateLimits, resetRateLimit } from "@/server/rate-limit";
+import {
+  rateLimit,
+  rateLimitEntryCount,
+  resetAllRateLimits,
+  resetRateLimit,
+} from "@/server/rate-limit";
 
 beforeEach(() => {
   resetAllRateLimits();
@@ -28,6 +33,14 @@ describe("rateLimit", () => {
     }
     expect(rateLimit("user:1", 10, 1000).allowed).toBe(false);
     expect(rateLimit("user:2", 10, 1000).allowed).toBe(true);
+  });
+
+  it("stays bounded when unique keys keep arriving", () => {
+    for (let index = 0; index < 10_050; index += 1) {
+      rateLimit(`reset:${index}`, 5, 1000);
+    }
+
+    expect(rateLimitEntryCount()).toBeLessThanOrEqual(10_000);
   });
 
   it("resets after the window and on demand", () => {

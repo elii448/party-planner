@@ -11,7 +11,13 @@ import {
   successState,
   type ActionState,
 } from "@/lib/action-state";
-import { changePasswordSchema, signInSchema, signUpSchema } from "@/lib/validation";
+import {
+  changePasswordSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  signInSchema,
+  signUpSchema,
+} from "@/lib/validation";
 import {
   createSession,
   destroySession,
@@ -21,6 +27,8 @@ import {
   verifyPassword,
 } from "@/server/auth";
 import { prisma } from "@/server/db";
+import { MailConfigError } from "@/server/mail";
+import { requestPasswordReset, resetPasswordWithToken } from "@/server/password-reset";
 import { rateLimit, resetRateLimit } from "@/server/rate-limit";
 
 async function clientAddress(): Promise<string> {
@@ -30,12 +38,71 @@ async function clientAddress(): Promise<string> {
   return headerList.get("x-real-ip") ?? "local";
 }
 
+/** Maps whichever unique column was taken back to the field that owns it. */
+async function takenFieldErrors(
+  username: string,
+  email: string,
+): Promise<Record<string, string>> {
+  const taken = await prisma.user.findFirst({
+    where: { OR: [{ username }, { email }] },
+    select: { username: true, email: true },
+  });
+  if (!taken) return {};
+
+  const fieldErrors: Record<string, string> = {};
+  if (taken.username === username) fieldErrors.username = "That username is taken.";
+  if (taken.email === email) fieldErrors.email = "That email is already registered.";
+  return fieldErrors;
+}
+
+/** Builds the absolute origin for the emailed link. */
+async function requestOrigin(): Promise<string> {
+  const configured = process.env.APP_ORIGIN?.trim();
+  if (configured) {
+    const origin = configured.replace(/\/+$/, "");
+
+    let url: URL;
+    try {
+      url = new URL(origin);
+    } catch {
+      throw new Error("APP_ORIGIN must be an absolute http(s) origin.");
+    }
+
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+      throw new Error("APP_ORIGIN must use http or https.");
+    }
+
+    if (process.env.NODE_ENV === "production" && url.protocol !== "https:") {
+      throw new Error("APP_ORIGIN must be https in production.");
+    }
+
+    return origin;
+  }
+
+  // A Host header is caller-controlled, so it is only trusted in development.
+  const nodeEnv = process.env.NODE_ENV;
+  if (nodeEnv !== "development" && nodeEnv !== "test") {
+    throw new Error(
+      "APP_ORIGIN must be set outside development so a forged Host header cannot redirect reset links.",
+    );
+  }
+
+  const headerList = await headers();
+  const host = headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "localhost:3000";
+  const protocol = headerList.get("x-forwarded-proto") ?? "http";
+  return `${protocol}://${host}`;
+}
+
 export async function signUpAction(
   _previous: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   const values = readForm(formData);
-  const echo = { fullName: values.fullName ?? "", username: values.username ?? "" };
+  const echo = {
+    fullName: values.fullName ?? "",
+    username: values.username ?? "",
+    email: values.email ?? "",
+  };
 
   const parsed = signUpSchema.safeParse(values);
   if (!parsed.success) {
@@ -46,11 +113,11 @@ export async function signUpAction(
     );
   }
 
-  const { fullName, username, password } = parsed.data;
+  const { fullName, username, email, password } = parsed.data;
 
-  const existing = await prisma.user.findUnique({ where: { username } });
-  if (existing) {
-    return errorState(undefined, { username: "That username is taken." }, echo);
+  const taken = await takenFieldErrors(username, email);
+  if (Object.keys(taken).length > 0) {
+    return errorState(undefined, taken, echo);
   }
 
   const passwordHash = await hashPassword(password);
@@ -58,13 +125,22 @@ export async function signUpAction(
   let userId: string;
   try {
     const user = await prisma.user.create({
-      data: { fullName, username, passwordHash },
+      data: { fullName, username, email, passwordHash },
     });
     userId = user.id;
   } catch (error) {
-    // Unique-constraint race: another request took the username.
+    // Unique-constraint race: another request took the username or the email.
     if ((error as { code?: string }).code === "P2002") {
-      return errorState(undefined, { username: "That username is taken." }, echo);
+      const raced = await takenFieldErrors(username, email);
+      // The re-read can miss the row the write just collided with; never
+      // return an error state with no message and no field.
+      return Object.keys(raced).length > 0
+        ? errorState(undefined, raced, echo)
+        : errorState(
+            "That account already exists. Try a different username or email.",
+            undefined,
+            echo,
+          );
     }
     throw error;
   }
@@ -148,4 +224,81 @@ export async function changePasswordAction(
   await revokeOtherSessions(session.user.id, session.sessionId);
 
   return successState("Password changed. Other devices have been signed out.");
+}
+
+/** Deliberately says the same thing whether or not the address has an account. */
+const RESET_REQUESTED_MESSAGE =
+  "If that email is registered, we sent a link to reset the password.";
+
+export async function requestPasswordResetAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const values = readForm(formData);
+  const echo = { email: values.email ?? "" };
+
+  const parsed = forgotPasswordSchema.safeParse(values);
+  if (!parsed.success) {
+    return errorState(
+      "Check the highlighted fields.",
+      fieldErrorsFrom(parsed.error),
+      echo,
+    );
+  }
+
+  const address = await clientAddress();
+  // The per-address bucket alone is trivially rotated (the address is chosen by
+  // the caller), so a per-IP ceiling caps enumeration and mail volume too.
+  const limited =
+    !rateLimit(`reset-ip:${address}`, 50, 15 * 60 * 1000).allowed ||
+    !rateLimit(`reset-request:${parsed.data.email}:${address}`, 5, 15 * 60 * 1000).allowed;
+  if (limited) {
+    return errorState("Too many requests. Try again in a few minutes.", undefined, echo);
+  }
+
+  // Resolved outside the catch: a missing APP_ORIGIN in production is a broken
+  // deployment and must not be reported as a successful send.
+  const origin = await requestOrigin();
+
+  try {
+    await requestPasswordReset(parsed.data.email, origin);
+  } catch (error) {
+    if (error instanceof MailConfigError) throw error;
+    // A send fault must not reveal whether the account exists.
+    console.error("password reset mail failed", error);
+  }
+
+  return successState(RESET_REQUESTED_MESSAGE);
+}
+
+export async function resetPasswordAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const values = readForm(formData);
+  const parsed = resetPasswordSchema.safeParse(values);
+  if (!parsed.success) {
+    // A token problem is not a field the reader can correct; say what it means.
+    const tokenProblem = parsed.error.issues.some((issue) => issue.path[0] === "token");
+    if (tokenProblem) {
+      return errorState("This reset link is not valid. Request a new one.");
+    }
+    return errorState("Check the highlighted fields.", fieldErrorsFrom(parsed.error));
+  }
+
+  // bcrypt runs only for a token that still exists, and this bounds how many
+  // hashes one client can set off with a single valid link.
+  if (!rateLimit(`reset-submit:${await clientAddress()}`, 30, 15 * 60 * 1000).allowed) {
+    return errorState("Too many attempts. Try again in a few minutes.");
+  }
+
+  const outcome = await resetPasswordWithToken(
+    parsed.data.token,
+    parsed.data.newPassword,
+  );
+  if (outcome.status !== "ok") {
+    return errorState("This reset link is not valid. Request a new one.");
+  }
+
+  redirect("/login?reset=1");
 }

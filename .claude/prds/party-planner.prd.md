@@ -47,8 +47,10 @@ We'll know we're right when **the organizer's group runs the next 3 parties end-
 - Calendar sync (ICS / Google Calendar) — confirmed dates are viewed in-app only.
 - Professional event planners and large public/ticketed events — different product, different trust model.
 - Roulette features beyond the exchange-gift draw — the tab ships one feature.
-- Forgot password — deferred beyond the MVP; a candidate for the last planned feature or a later addition (open for a later spec).
-- Email verification and SSO — deferred; the MVP only sets a password at signup and changes it while signed in.
+- Email verification and SSO — deferred; a reset from an emailed link proves control of the address, so no separate verification step exists.
+
+**Added after this draft:** forgot password moved in scope — accounts carry an email and can
+request a single-use reset link (60-minute expiry, revokes every session).
 
 ## Delivery Milestones
 <!-- Business outcomes, not engineering tasks. /plan turns each into a plan. -->
@@ -72,7 +74,7 @@ We'll know we're right when **the organizer's group runs the next 3 parties end-
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | The group keeps coordinating in chat; the app becomes extra work | High | High | Join via link with no install; trial on the next real party; keep the loop invite → vote → confirm → draw |
-| Minimal auth (encrypted password compare, no reset or verification) leads to account takeover or lockout | Medium | Medium | Keep public parties limited to low-sensitivity details; document the limitation and revisit before wider exposure |
+| Minimal auth (password compare only, no verification or second factor) leaves accounts exposed to takeover | Medium | Medium | Keep public parties limited to low-sensitivity details; document the limitation and revisit before wider exposure |
 | Public parties expose party details to all users, and approval is a manual gate | Medium | Medium | Private by default; organizer explicitly opts into public and picks the join policy; keep pre-join details minimal (see open question) |
 | A private join link is forwarded beyond the intended group | Medium | Medium | Treat links as private to the invited group; revisit link controls after the MVP |
 | Approval requests sit unseen because the MVP has no notifications, blocking joiners | Medium | Medium | Organizers review requests from the party view; no reminders in the MVP, so approval is best-effort |

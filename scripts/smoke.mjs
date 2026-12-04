@@ -190,6 +190,12 @@ async function main() {
       await page.getByRole("heading", { name: "Welcome back" }).waitFor();
     });
 
+    await step("login page links to the password reset flow", async () => {
+      await page.getByRole("link", { name: "Forgot your password?" }).click();
+      await page.waitForURL(/\/forgot-password$/);
+      await page.getByRole("heading", { name: "Forgot password" }).waitFor();
+    });
+
     await step("demo account can sign in", async () => {
       await visit("/login");
       await page.getByLabel("Username").fill(USERNAME);
@@ -268,12 +274,22 @@ async function main() {
       await visit("/account");
       await page.getByRole("heading", { name: "Account" }).waitFor();
       await page.getByText("@ada").first().waitFor();
+      await page.getByText("ada@example.com").first().waitFor();
     });
 
     await step("roulettes index lists the member's draw", async () => {
       await visit("/roulettes");
       await page.getByRole("heading", { name: "Roulettes" }).waitFor();
       await page.getByRole("link", { name: /Ada's 30th/ }).first().waitFor();
+    });
+
+    await step("an invalid reset link shows no form", async () => {
+      await visit("/reset-password/not-a-real-token");
+      await page.getByRole("heading", { name: /not valid/i }).waitFor();
+      assert(
+        (await page.getByRole("button", { name: "Save new password" }).count()) === 0,
+        "an invalid link must not render the reset form",
+      );
     });
 
     await step("no console or page errors", async () => {

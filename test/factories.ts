@@ -13,6 +13,8 @@ export async function createTestUser(overrides: {
   fullName?: string;
   username?: string;
   password?: string;
+  /** Left `null` by default so most suites keep exercising pre-email accounts. */
+  email?: string | null;
 } = {}) {
   counter += 1;
   const username = overrides.username ?? `tester${counter}`;
@@ -22,6 +24,7 @@ export async function createTestUser(overrides: {
     data: {
       fullName: overrides.fullName ?? `Test User ${counter}`,
       username,
+      email: overrides.email ?? null,
       passwordHash: await bcrypt.hash(password, 4),
     },
   });

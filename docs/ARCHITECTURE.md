@@ -128,13 +128,15 @@ match the surrounding file.
 | Reopen date poll | `polls.reopenDatePoll` | **transaction**: delete `Vote`s, `Poll` round/status, clear `Party.confirmedDate` |
 | Draw | `draw.runDraw` | **transaction**: delete old `Draw`+`DrawAssignment`, create new |
 | Password change | `actions/auth.ts` | `User.passwordHash` + revoke other `Session`s |
+| Password reset | `password-reset.ts` | **transaction**: `User.passwordHash`, delete every `Session`, delete the used token |
 
 ## Domain model
 
-`prisma/schema.prisma` is the source of truth. Nine models:
+`prisma/schema.prisma` is the source of truth. Ten models:
 
 ```
 User 1─┬─* Session                (opaque token hash, 30-day TTL)
+       ├─* PasswordResetToken     (sha256 of an emailed link token, 60-minute TTL)
        ├─* Membership *─1 Party   (role: ORGANIZER|CO_ORGANIZER|MEMBER, status: ACTIVE|PENDING)
        ├─* Vote *─1 PollOption    (one row per (poll,user) — the vote is changeable)
        └─* DrawAssignment         (giver/receiver of one gift exchange)
@@ -148,6 +150,8 @@ Field semantics that are easy to get wrong:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
+| `User.email` | `String?` | Lowercased at the schema boundary; `NULL` for accounts created before email existed. Unique, and SQLite allows many `NULL`s |
+| `PasswordResetToken.tokenHash` | `String @unique` | SHA-256 of the token in the emailed link. The row is deleted when the link is used |
 | `Party.visibility` | `String` | `PRIVATE` (invite link only) or `PUBLIC` (listed) |
 | `Party.joinPolicy` | `String` | `OPEN` or `APPROVAL`; forced to `OPEN` for private parties by `effectiveJoinPolicy` |
 | `Party.confirmedDate` | `String?` | `YYYY-MM-DD`, **not** a timestamp. Never apply a time zone |
@@ -190,6 +194,9 @@ even if the UI looks fine.
 11. **Colours come only from the `--pp-*` tokens** in `src/app/globals.css`. A raw
     palette utility (`bg-white`, `text-slate-700`) is a bug; `test/theme.test.ts` fails
     on it.
+12. **A reset link is single-use and hashed at rest.** Only the SHA-256 of the token is
+    stored. The row is deleted inside the same transaction that changes the password,
+    so a replayed link finds nothing, and every session is revoked.
 
 ## Cross-cutting concerns
 
@@ -228,6 +235,32 @@ trimming labels, enforcing 2–8 options, 100-char labels, 120-char topics).
 Validation never lives in a page. Actions translate a `ZodError` with
 `fieldErrorsFrom()` from `src/lib/action-state.ts`.
 
+**Mail.** `src/server/mail.ts` is the only outbound path: `sendPasswordResetEmail`
+goes through a transport resolved per call. An explicit `MAIL_TRANSPORT` wins;
+otherwise development and tests use the `outbox`, and every other environment picks
+`resend` when `RESEND_API_KEY` is set or `smtp` when it is not. `EMAIL_FROM` (or the
+older `MAIL_FROM`) is the verified sender for either real transport. `smtp` needs
+`SMTP_URL` and forces STARTTLS; `resend` posts to the Resend HTTP API, which is the
+one to use on a serverless host — there is no SMTP handshake to survive a function
+that returns; `outbox` appends JSON lines to `MAIL_OUTBOX_PATH` and is refused when
+`NODE_ENV=production`. The E2E suite uses the outbox as its inbox
+(`e2e/outbox.ts`). Nothing is queued — a send is awaited with a 5–10 s timeout, and a
+transport fault is logged without changing the response, so the *answer* never reveals
+which addresses have accounts. The work still differs — a known address writes a row
+and waits on the mail server — so a stopwatch can tell the two apart; that is an
+accepted residual for a single-server MVP. A misconfiguration is different from a send
+fault: `MailConfigError` is rethrown so a broken deployment fails loudly instead of
+claiming it sent a link. Links are built from `APP_ORIGIN`, required in production so a
+forged `Host` header cannot redirect them.
+
+**Accepted security residuals.** Sign-up answers "That email is already registered",
+which is a direct account-existence oracle, chosen for usability the same way the
+username message already is — the reset endpoint keeps a constant answer. A reset
+request for a known address is also slower than for an unknown one, so a stopwatch can
+separate them. And a sign-in racing a reset can insert its own `Session` after the
+revoke, so "signed out everywhere" is not absolute against someone who already holds
+the password. All three are known costs of this MVP, not oversights.
+
 **Errors.** `DomainError(code, message)` in `src/server/errors.ts` means "the user did
 something the rules forbid". Actions catch it and turn it into an `ActionState` message
 (forms) or a `?error=` redirect (plain forms). Anything else throws and becomes a 500 —
@@ -238,9 +271,15 @@ the action calls `revalidatePath` for every route that shows the changed data, t
 redirects. When adding a write, ask: *which pages show this?* and invalidate each one.
 `revalidatePath("/parties")` plus the specific party is the usual pair.
 
-**Rate limiting.** `src/server/rate-limit.ts`, in-memory, 10 failures per
-`username+IP` per 5 minutes, only on sign-in. Resets on restart. The test helper
-`resetAllRateLimits()` exists because the map is module state.
+**Rate limiting.** `src/server/rate-limit.ts`, in-memory: 10 sign-in failures per
+`username+IP` per 5 minutes, and 5 reset requests per `email+IP` per 15 minutes.
+Resets on restart, and `signUpAction` is not throttled at all. Because reset keys
+carry caller-supplied text, the map is capped at 10 000 keys: it drops expired
+buckets, then the oldest bucket that is not currently blocking, and once every
+bucket is blocking it fails closed rather than growing. Both reset paths also have a
+per-IP ceiling (50 requests, 30 submissions per 15 minutes). The test helpers
+`resetAllRateLimits()` and `rateLimitEntryCount()` exist because the map is module
+state.
 
 **Time.** `todayIsoDate()` formats in the server's local zone. The MVP treats a party
 date as a plain calendar day; no UTC conversion anywhere.
@@ -275,7 +314,9 @@ before crossing them:
 
 - No `middleware.ts`; there is no global auth gate to extend.
 - No API routes; anything that needs a public HTTP endpoint is a new design decision.
-- No email/notifications, no real-time updates: the app is pull-only.
+- No notifications or real-time updates: the password-reset link is the only outbound
+  mail, and everything else is pull-only. There is no queue, so a slow SMTP server
+  slows that one request.
 - No way to leave or delete a party (`README.md` states this explicitly).
 - Single SQLite writer; anything long-running in a request will block writes.
 - In-memory rate limiting does not survive a restart or scale past one process.

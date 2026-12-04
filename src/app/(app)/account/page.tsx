@@ -22,9 +22,13 @@ export default async function AccountPage() {
             <dt className="text-sm text-ink-subtle">Name</dt>
             <dd className="text-sm font-medium text-ink">{user.fullName}</dd>
           </div>
-          <div className="flex items-baseline justify-between gap-4 py-3 last:pb-0">
+          <div className="flex items-baseline justify-between gap-4 py-3">
             <dt className="text-sm text-ink-subtle">Username</dt>
             <dd className="text-sm font-medium text-ink">@{user.username}</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-4 py-3 last:pb-0">
+            <dt className="text-sm text-ink-subtle">Email</dt>
+            <dd className="text-sm font-medium text-ink">{user.email ?? "Not set"}</dd>
           </div>
         </dl>
       </section>

@@ -36,6 +36,20 @@ export function SignUpForm() {
       />
 
       <Field
+        id="email"
+        name="email"
+        type="email"
+        label="Email address"
+        autoComplete="email"
+        autoCapitalize="none"
+        spellCheck={false}
+        required
+        hint="Only used to reset your password."
+        defaultValue={state.values?.email ?? ""}
+        error={state.fieldErrors?.email}
+      />
+
+      <Field
         id="password"
         name="password"
         type="password"

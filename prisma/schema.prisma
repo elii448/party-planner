@@ -18,6 +18,7 @@ model User {
   id           String   @id @default(cuid())
   fullName     String
   username     String   @unique // always stored lowercased
+  email        String?  @unique // always stored lowercased; null for pre-email accounts
   passwordHash String
   createdAt    DateTime @default(now())
 
@@ -29,6 +30,7 @@ model User {
   draws      Draw[]      @relation("DrawCreator")
   given      DrawAssignment[] @relation("AssignmentGiver")
   received   DrawAssignment[] @relation("AssignmentReceiver")
+  passwordResetTokens PasswordResetToken[]
 }
 
 model Session {
@@ -145,4 +147,18 @@ model DrawAssignment {
   receiver User @relation("AssignmentReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
 
   @@unique([drawId, giverId])
+}
+
+/// One outstanding 'set a new password' link. Only the SHA-256 of the emailed
+/// token is stored, and the row is deleted the moment it is used.
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

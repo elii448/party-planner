@@ -9,6 +9,7 @@ export async function resetDatabase(): Promise<void> {
   await prisma.poll.deleteMany();
   await prisma.membership.deleteMany();
   await prisma.party.deleteMany();
+  await prisma.passwordResetToken.deleteMany();
   await prisma.session.deleteMany();
   await prisma.user.deleteMany();
 }
