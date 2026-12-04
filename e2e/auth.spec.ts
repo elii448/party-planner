@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-import { uniqueUsername } from "./helpers";
+import { signUp, uniqueUsername } from "./helpers";
 
 test("a host can sign up, sign out, sign in, and change their password", async ({
   page,
 }) => {
   const username = uniqueUsername("host");
   const password = "party-time-1";
+  const email = `${username}@example.test`;
 
   await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
@@ -14,6 +15,7 @@ test("a host can sign up, sign out, sign in, and change their password", async (
   await page.getByRole("link", { name: "Create an account" }).click();
   await page.getByLabel("Full name").fill("Host Person");
   await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByLabel("Confirm password").fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
@@ -77,5 +79,24 @@ test("sign-up validates the form before creating an account", async ({ page }) =
   await expect(page.getByText("Use at least 3 characters.")).toBeVisible();
   await expect(page.getByText("Use at least 8 characters.")).toBeVisible();
   await expect(page.getByText("Passwords do not match.")).toBeVisible();
+  await expect(page.getByText("Enter your email address.")).toBeVisible();
+  await expect(page).toHaveURL(/\/signup$/);
+});
+
+test("sign-up refuses an email that is already registered", async ({ page }) => {
+  const { email } = await signUp(page, { prefix: "dupe" });
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.goto("/signup");
+  await page.getByLabel("Full name").fill("Second Person");
+  await page.getByLabel("Username").fill(uniqueUsername("dupe2"));
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("password123");
+  await page.getByLabel("Confirm password").fill("password123");
+  await page.getByRole("button", { name: "Create account" }).click();
+
+  await expect(page.getByText("That email is already registered.")).toBeVisible();
   await expect(page).toHaveURL(/\/signup$/);
 });

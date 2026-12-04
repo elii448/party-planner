@@ -29,9 +29,9 @@ yarn). Ports: 3000 dev · 3100 E2E · 3200 smoke · 5555 Studio · 9229/9230 ins
 | Dev server | `pnpm dev` (http://localhost:3000) |
 | Debug server | `pnpm dev:debug`, then attach to **:9230** (app code); :9229 is the CLI process |
 | Types / lint | `pnpm typecheck` · `pnpm lint` |
-| Functional + unit tests | `pnpm test` (72 tests, ~7 s, throwaway SQLite) |
-| End-to-end | `pnpm test:e2e` (16 tests in 6 specs, ~1.5 min, port 3100, mobile 390×844) |
-| Smoke (fresh seeded server) | `pnpm smoke` (13 checks, ~45 s, port 3200) |
+| Functional + unit tests | `pnpm test` (87 tests, ~9 s, throwaway SQLite) |
+| End-to-end | `pnpm test:e2e` (20 tests in 7 specs, ~2 min, port 3100, mobile 390×844) |
+| Smoke (fresh seeded server) | `pnpm smoke` (15 checks, ~45 s, port 3200) |
 | Breakpoint, no editor | `pnpm debug --break src/server/auth.ts:109 --url /login` (starts the inspector itself) |
 | One E2E spec | `pnpm exec playwright test e2e/polls.spec.ts --headed` |
 | Migrations | `pnpm db:migrate --name <snake_case>` · `pnpm db:deploy` · `pnpm db:generate` |
@@ -91,7 +91,8 @@ mobile 390 px layout intact; `README.md`/`docs/` updated if behaviour or archite
 - Server Actions are POST endpoints: a page guard does not protect them.
 - `.dev/` is gitignored local tooling (WSL wrapper, screenshots, patch scripts). Do not
   treat it as product source or commit it.
-- Out of scope by design: forgot password, email/notifications, maps, chat, payments,
-  calendar sync, leaving/deleting a party. Ask before crossing these.
+- Out of scope by design: email verification and SSO, notifications beyond the
+  password-reset email, maps, chat, payments, calendar sync, leaving/deleting a party.
+  Ask before crossing these.
 - If a Windows-side file tool fails with `GetFileSecurityW EIO` on this UNC path, apply
   the edit from inside WSL (small Node script or `rm` + rewrite).

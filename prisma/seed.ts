@@ -19,13 +19,13 @@ async function main() {
 
   const passwordHash = await bcrypt.hash(PASSWORD, 10);
   const ada = await prisma.user.create({
-    data: { fullName: "Ada Lovelace", username: "ada", passwordHash },
+    data: { fullName: "Ada Lovelace", username: "ada", email: "ada@example.com", passwordHash },
   });
   const grace = await prisma.user.create({
-    data: { fullName: "Grace Hopper", username: "grace", passwordHash },
+    data: { fullName: "Grace Hopper", username: "grace", email: "grace@example.com", passwordHash },
   });
   const alan = await prisma.user.create({
-    data: { fullName: "Alan Turing", username: "alan", passwordHash },
+    data: { fullName: "Alan Turing", username: "alan", email: "alan@example.com", passwordHash },
   });
 
   const party = await prisma.party.create({

@@ -29,7 +29,7 @@ There is no Prettier config; formatting is by hand, matching surrounding code.
 ## 3. Functional and unit tests (Vitest)
 
 ```bash
-pnpm test                       # whole suite: 9 files, 72 tests
+pnpm test                       # whole suite: 13 files, 87 tests
 pnpm test:watch                 # watch mode
 pnpm exec vitest run test/polls.test.ts          # one file
 pnpm exec vitest run -t "reopen"                 # by test name
@@ -89,7 +89,7 @@ Rules of thumb:
 ## 4. End-to-end tests (Playwright)
 
 ```bash
-pnpm test:e2e                        # all 6 specs (16 tests), serial, ~1.5 min
+pnpm test:e2e                        # all 7 specs (20 tests), serial, ~2 min
 pnpm exec playwright test e2e/polls.spec.ts        # one file
 pnpm exec playwright test -g "tie"                 # by title
 pnpm exec playwright test --headed                 # watch it happen
@@ -111,12 +111,16 @@ PWDEBUG=1 pnpm exec playwright test -g "date poll" # inspector + pauses
 - Failures keep a trace and a screenshot (`test-results/`); `pnpm exec playwright
   show-trace test-results/<dir>/trace.zip` is the fastest way to see what happened.
 - `CI=true` switches to the `github` reporter, adds one retry, and sets `forbidOnly`.
+- The dev server runs with `MAIL_TRANSPORT=outbox` and
+  `MAIL_OUTBOX_PATH=/tmp/party-planner-e2e-outbox.jsonl`, so the reset-email spec can
+  read the link a reader would have received (`e2e/outbox.ts`). A server left over from
+  an earlier run has no outbox; the helper says so when it cannot find the link.
 
 **Helpers** (`e2e/helpers.ts`):
 
 - `signUp(page, { prefix, fullName })` — unique username from time + counter, returns
-  credentials. Always sign up fresh data; never reuse a fixed account (the DB is reused
-  between local runs).
+  `{ username, password, email }`. Always sign up fresh data; never reuse a fixed
+  account (the DB is reused between local runs).
 - `createParty(page, { name, details, visibility, joinPolicy })` — drives the real form
   and waits for the party heading.
 - Two-user flows: `const guestContext = await browser.newContext({ baseURL: E2E_BASE_URL })`

@@ -11,6 +11,7 @@ straight to the task at hand.
 | [`ADDING-A-FEATURE.md`](./ADDING-A-FEATURE.md) | You are adding or changing behaviour, with a checklist and anti-patterns |
 | [`TESTING.md`](./TESTING.md) | You need to prove a change works: functional, E2E, smoke, visual |
 | [`DEBUGGING.md`](./DEBUGGING.md) | Something is broken: WSL toolchain, VS Code attach, DB, common errors |
+| [`DEPLOYMENT.md`](./DEPLOYMENT.md) | You are shipping it: the SQLite-to-Postgres switch and the Vercel runbook |
 | [`../README.md`](../README.md) | You need the product rules and the user-facing promise |
 
 ## The two-minute tour

@@ -13,19 +13,21 @@ export function uniqueUsername(prefix: string): string {
 export async function signUp(
   page: Page,
   options: { prefix?: string; fullName?: string; password?: string } = {},
-): Promise<{ username: string; password: string }> {
+): Promise<{ username: string; password: string; email: string }> {
   const username = uniqueUsername(options.prefix ?? "guest");
   const password = options.password ?? "password123";
+  const email = `${username}@example.test`;
 
   await page.goto("/signup");
   await page.getByLabel("Full name").fill(options.fullName ?? "Guest Person");
   await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByLabel("Confirm password").fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/parties$/);
 
-  return { username, password };
+  return { username, password, email };
 }
 
 export async function createParty(

@@ -13,6 +13,7 @@ export type SessionUser = {
   id: string;
   fullName: string;
   username: string;
+  email: string | null;
 };
 
 export type CurrentSession = {
@@ -70,6 +71,7 @@ export async function resolveSessionByToken(
       id: session.user.id,
       fullName: session.user.fullName,
       username: session.user.username,
+      email: session.user.email,
     },
   };
 }
