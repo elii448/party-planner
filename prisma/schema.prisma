@@ -36,6 +36,7 @@ model User {
   given      DrawAssignment[] @relation("AssignmentGiver")
   received   DrawAssignment[] @relation("AssignmentReceiver")
   passwordResetTokens PasswordResetToken[]
+  tourProgress TourProgress?
 }
 
 model Session {
@@ -166,4 +167,18 @@ model PasswordResetToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// One row per user: where the first-run tour stopped and whether it is still owed.
+/// `step` is a stable id from src/lib/tour.ts; `status` is one of TOUR_STATUSES in
+/// src/lib/enums.ts. A missing row means the tour has never been started.
+model TourProgress {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  step      String   @default("parties")
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

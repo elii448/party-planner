@@ -80,6 +80,17 @@ describe("migration history", () => {
     expect(sql).toMatch(/"role" TEXT NOT NULL DEFAULT 'MEMBER'/);
     expect(sql).not.toMatch(/CREATE TYPE/i);
   });
+
+  it("adds the per-user tour progress table with a cascade", () => {
+    const sql = read(
+      "prisma/migrations/20261204181100_add_tour_progress/migration.sql",
+    );
+
+    expect(sql).toMatch(/CREATE TABLE "TourProgress"/);
+    expect(sql).toMatch(/"step" TEXT NOT NULL DEFAULT 'parties'/);
+    expect(sql).toMatch(/CREATE UNIQUE INDEX "TourProgress_userId_key"/);
+    expect(sql).toMatch(/ON DELETE CASCADE/);
+  });
 });
 
 describe("the live database", () => {
@@ -96,7 +107,10 @@ describe("the live database", () => {
       SELECT migration_name FROM "_prisma_migrations" ORDER BY migration_name
     `;
 
-    expect(rows.map((row) => row.migration_name)).toEqual(["0_init"]);
+    expect(rows.map((row) => row.migration_name)).toEqual([
+      "0_init",
+      "20261204181100_add_tour_progress",
+    ]);
   });
 
   it("refuses a second DATE poll for one party, and still allows place polls", async () => {
