@@ -239,6 +239,28 @@ cannot — connect a separate database to Preview instead), or guard the migrate
 5. Deploy. In the build log, confirm `prisma generate` and `prisma migrate deploy` ran and
    `_prisma_migrations` was created.
 
+### If Vercel reports a missing `public` output directory
+
+This app is server-rendered — Server Actions, Prisma queries, and session cookies mean it
+cannot be a static export — so `next build` writes `.next/` and never `public/`. Vercel's
+**Next.js** builder deploys `.next/`; a `public/` directory is optional (static assets
+only) and this repo deliberately has none.
+
+The committed `vercel.json` sets `framework` to `nextjs` and `buildCommand`
+to `pnpm vercel-build`; both take precedence over the dashboard, so a re-import cannot
+silently turn this into a static build. If the error persists, the dashboard still holds a
+conflicting value; check:
+
+1. Settings → General → Framework Preset: **Next.js**.
+2. Settings → Build and Deployment → Build Command: leave on the default, so Vercel runs
+   `vercel-build` (which also applies migrations). Output Directory: leave empty/default —
+   **not** `public`, **not** `.next`.
+3. Redeploy; if the old setting is cached, use **Clear Build Cache**.
+
+Do not "fix" it by adding `--output public` to the build script. `--output` is not a
+`next build` flag (it exits with `error: unknown option '--output'`); the config option is
+`output: 'export' | 'standalone'`, and neither writes the server build into `public/`.
+
 ## 6. Verify
 
 - Load the URL, sign up a real account, create a party, invite, vote, close a poll, run the
