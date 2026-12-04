@@ -159,12 +159,15 @@ export function RadioGroup({
   options,
   defaultValue,
   hint,
+  onChange,
 }: {
   name: string;
   legend: string;
   options: RadioOption[];
   defaultValue?: string;
   hint?: string;
+  /** Optional observer for conditional fields; the radios stay uncontrolled. */
+  onChange?: (value: string) => void;
 }) {
   return (
     <fieldset>
@@ -180,6 +183,7 @@ export function RadioGroup({
               name={name}
               value={option.value}
               defaultChecked={defaultValue === option.value}
+              onChange={onChange ? () => onChange(option.value) : undefined}
               className="mt-1 h-4 w-4 accent-brand"
             />
             <span>
