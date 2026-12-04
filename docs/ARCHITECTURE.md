@@ -236,9 +236,14 @@ Validation never lives in a page. Actions translate a `ZodError` with
 `fieldErrorsFrom()` from `src/lib/action-state.ts`.
 
 **Mail.** `src/server/mail.ts` is the only outbound path: `sendPasswordResetEmail`
-goes through a transport chosen per call from `MAIL_TRANSPORT`. `smtp` needs
-`SMTP_URL` and `MAIL_FROM`; `outbox` appends JSON lines to `MAIL_OUTBOX_PATH` and is
-refused when `NODE_ENV=production`. The E2E suite uses the outbox as its inbox
+goes through a transport resolved per call. An explicit `MAIL_TRANSPORT` wins;
+otherwise development and tests use the `outbox`, and every other environment picks
+`resend` when `RESEND_API_KEY` is set or `smtp` when it is not. `EMAIL_FROM` (or the
+older `MAIL_FROM`) is the verified sender for either real transport. `smtp` needs
+`SMTP_URL` and forces STARTTLS; `resend` posts to the Resend HTTP API, which is the
+one to use on a serverless host — there is no SMTP handshake to survive a function
+that returns; `outbox` appends JSON lines to `MAIL_OUTBOX_PATH` and is refused when
+`NODE_ENV=production`. The E2E suite uses the outbox as its inbox
 (`e2e/outbox.ts`). Nothing is queued — a send is awaited with a 5–10 s timeout, and a
 transport fault is logged without changing the response, so the *answer* never reveals
 which addresses have accounts. The work still differs — a known address writes a row

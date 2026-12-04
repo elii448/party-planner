@@ -32,6 +32,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -61,5 +62,102 @@ describe("mail transport", () => {
 
     // Config faults are their own error class so the action can rethrow them.
     await expect(sendPasswordResetEmail(message)).rejects.toBeInstanceOf(MailConfigError);
+  });
+
+  it("posts to Resend with the key, sender and link", async () => {
+    vi.stubEnv("MAIL_TRANSPORT", "resend");
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    vi.stubEnv("EMAIL_FROM", "Party Planner <no-reply@pooper.party>");
+
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify({ id: "email_1" }), { status: 200 });
+    });
+
+    await sendPasswordResetEmail(message);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe("https://api.resend.com/emails");
+    const headers = calls[0]?.init.headers as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer re_test_key");
+    const body = JSON.parse(String(calls[0]?.init.body)) as {
+      from: string;
+      to: string[];
+      subject: string;
+      text: string;
+    };
+    expect(body.from).toBe("Party Planner <no-reply@pooper.party>");
+    expect(body.to).toEqual(["ada@example.test"]);
+    expect(body.subject).toBe("Set a new password");
+    expect(body.text).toContain(message.resetUrl);
+  });
+
+  it("accepts MAIL_FROM as an alias for EMAIL_FROM", async () => {
+    vi.stubEnv("MAIL_TRANSPORT", "resend");
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    vi.stubEnv("EMAIL_FROM", "");
+    vi.stubEnv("MAIL_FROM", "legacy@pooper.party");
+
+    let sentFrom = "";
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      sentFrom = (JSON.parse(String(init.body)) as { from: string }).from;
+      return new Response(JSON.stringify({ id: "email_1" }), { status: 200 });
+    });
+
+    await sendPasswordResetEmail(message);
+
+    expect(sentFrom).toBe("legacy@pooper.party");
+  });
+
+  it("selects Resend from the key alone outside development", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MAIL_TRANSPORT", "");
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    vi.stubEnv("EMAIL_FROM", "Party Planner <no-reply@pooper.party>");
+
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      urls.push(url);
+      return new Response(JSON.stringify({ id: "email_1" }), { status: 200 });
+    });
+
+    await sendPasswordResetEmail(message);
+
+    expect(urls).toEqual(["https://api.resend.com/emails"]);
+  });
+
+  it("requires RESEND_API_KEY for the resend transport", async () => {
+    vi.stubEnv("MAIL_TRANSPORT", "resend");
+    vi.stubEnv("RESEND_API_KEY", "");
+    vi.stubEnv("MAIL_FROM", "no-reply@pooper.party");
+
+    await expect(sendPasswordResetEmail(message)).rejects.toBeInstanceOf(MailConfigError);
+  });
+
+  it("treats a rejected key or domain as a configuration fault", async () => {
+    vi.stubEnv("MAIL_TRANSPORT", "resend");
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    vi.stubEnv("MAIL_FROM", "no-reply@pooper.party");
+
+    vi.stubGlobal("fetch", async () =>
+      new Response("domain is not verified", { status: 403 }),
+    );
+
+    // MailConfigError is rethrown by the action, so a bad key or an unverified
+    // domain fails the request instead of telling the reader a link was sent.
+    await expect(sendPasswordResetEmail(message)).rejects.toBeInstanceOf(MailConfigError);
+  });
+
+  it("keeps a transient provider failure out of the config channel", async () => {
+    vi.stubEnv("MAIL_TRANSPORT", "resend");
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    vi.stubEnv("MAIL_FROM", "no-reply@pooper.party");
+
+    vi.stubGlobal("fetch", async () => new Response("rate limited", { status: 429 }));
+
+    const sending = sendPasswordResetEmail(message);
+    await expect(sending).rejects.not.toBeInstanceOf(MailConfigError);
+    await expect(sending).rejects.toThrow("429");
   });
 });
