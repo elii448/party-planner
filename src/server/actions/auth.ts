@@ -11,6 +11,7 @@ import {
   successState,
   type ActionState,
 } from "@/lib/action-state";
+import { resolveAppOrigin, type OriginResolution } from "@/lib/app-origin";
 import {
   changePasswordSchema,
   forgotPasswordSchema,
@@ -55,42 +56,15 @@ async function takenFieldErrors(
   return fieldErrors;
 }
 
-/** Builds the absolute origin for the emailed link. */
-async function requestOrigin(): Promise<string> {
-  const configured = process.env.APP_ORIGIN?.trim();
-  if (configured) {
-    const origin = configured.replace(/\/+$/, "");
-
-    let url: URL;
-    try {
-      url = new URL(origin);
-    } catch {
-      throw new Error("APP_ORIGIN must be an absolute http(s) origin.");
-    }
-
-    if (url.protocol !== "https:" && url.protocol !== "http:") {
-      throw new Error("APP_ORIGIN must use http or https.");
-    }
-
-    if (process.env.NODE_ENV === "production" && url.protocol !== "https:") {
-      throw new Error("APP_ORIGIN must be https in production.");
-    }
-
-    return origin;
-  }
-
-  // A Host header is caller-controlled, so it is only trusted in development.
-  const nodeEnv = process.env.NODE_ENV;
-  if (nodeEnv !== "development" && nodeEnv !== "test") {
-    throw new Error(
-      "APP_ORIGIN must be set outside development so a forged Host header cannot redirect reset links.",
-    );
-  }
-
+/** Resolves the absolute origin for the emailed link, or explains why it cannot. */
+async function requestOrigin(): Promise<OriginResolution> {
   const headerList = await headers();
-  const host = headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "localhost:3000";
-  const protocol = headerList.get("x-forwarded-proto") ?? "http";
-  return `${protocol}://${host}`;
+  return resolveAppOrigin({
+    configured: process.env.APP_ORIGIN,
+    nodeEnv: process.env.NODE_ENV,
+    requestHost: headerList.get("x-forwarded-host") ?? headerList.get("host"),
+    requestProtocol: headerList.get("x-forwarded-proto"),
+  });
 }
 
 export async function signUpAction(
@@ -256,12 +230,25 @@ export async function requestPasswordResetAction(
     return errorState("Too many requests. Try again in a few minutes.", undefined, echo);
   }
 
-  // Resolved outside the catch: a missing APP_ORIGIN in production is a broken
-  // deployment and must not be reported as a successful send.
+  // Resolved outside the catch: a broken origin is a broken deployment and must
+  // not be reported as a successful send. The reader gets a plain refusal; the
+  // log names the variable and the value that broke it, which is the only place
+  // an operator can see it.
   const origin = await requestOrigin();
+  if (!origin.ok) {
+    console.error(`password reset is unavailable: ${origin.reason}`);
+    return errorState(
+      "Password reset is unavailable right now. Please try again later.",
+      undefined,
+      echo,
+    );
+  }
+  if (origin.normalised) {
+    console.warn(`password reset: APP_ORIGIN normalised to ${origin.normalised}`);
+  }
 
   try {
-    await requestPasswordReset(parsed.data.email, origin);
+    await requestPasswordReset(parsed.data.email, origin.origin);
   } catch (error) {
     if (error instanceof MailConfigError) throw error;
     // A send fault must not reveal whether the account exists.

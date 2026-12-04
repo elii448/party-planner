@@ -96,6 +96,7 @@ client beyond its `ActionState`.
 | `src/lib/validation.ts` | `signUpSchema`, `signInSchema`, `changePasswordSchema`, `forgotPasswordSchema`, `resetPasswordSchema` | Auth actions |
 | `src/lib/party-validation.ts` | `createPartySchema`, `updatePartySchema`, `effectiveJoinPolicy` | Party actions/services |
 | `src/lib/poll-validation.ts` | `parsePollInput`, `parseOptionLabel` | Poll creation/option actions |
+| `src/lib/app-origin.ts` | `resolveAppOrigin`, `OriginResolution` | Forgot-password action; resolves `APP_ORIGIN`, treats a bare host as https, and names a refused value |
 | `src/lib/action-state.ts` | `ActionState`, `idleState`, `errorState`, `successState`, `fieldErrorsFrom`, `readForm`, `safeRedirectPath` | Every action + form |
 | `src/lib/format.ts` | `parsePartyDate`, `formatPartyDate`, `formatShortDate`, `formatMonth`, `todayIsoDate`, `isIsoDate`, `currentMonthKey`, `shiftMonthKey` | Pages, poll parsing |
 | `src/lib/calendar.ts` | `WEEKDAY_LABELS`, `buildMonthGrid`, `chunkIntoWeeks`, `isMonthKey` | Calendar page/tests |
@@ -161,6 +162,7 @@ client beyond its `ActionState`.
 | `test/reset-flow.test.ts` | functional | hashed at rest, single use, expiry, revoke-all, unknown-address no-op |
 | `test/mail.test.ts` | unit | outbox line shape, production refusal, SMTP config guard |
 | `test/validation.test.ts` | unit | email required, trimmed, lowercased |
+| `test/app-origin.test.ts` | unit | `APP_ORIGIN` resolution: bare host, quotes, https in production, loopback refusal, dev-only header fallback |
 | `e2e/auth.spec.ts` | E2E | sign up → sign out → sign in → change password; validation |
 | `e2e/parties.spec.ts` | E2E | private invite-only join; public approval flow |
 | `e2e/polls.spec.ts` | E2E | row-created date/place polls, active-only list, revote/repoll, tie pick |

@@ -234,10 +234,36 @@ cannot — connect a separate database to Preview instead), or guard the migrate
      `DATABASE_URL_UNPOOLED` (direct). Supabase / Aurora: set `DATABASE_URL_UNPOOLED` yourself.
    - Prisma Postgres: `DATABASE_URL` (direct, used by CLI commands) and `DATABASE_URL_POOLED`
      (used by the app, see §3b).
+   - **`APP_ORIGIN`** — required: the absolute origin that emailed reset links are
+     built from, e.g. `https://party.example.com`. It needs the scheme and must be
+     `https` in production; a bare host is read as `https://<host>`. The code reads
+     it on every request, but a deployment's environment is fixed when Vercel creates
+     that deployment — an edit does nothing until you redeploy (see *Troubleshooting*
+     below).
+   - **Mail** — `EMAIL_FROM` plus one transport: `RESEND_API_KEY`, or
+     `MAIL_TRANSPORT=smtp` with `SMTP_URL`. Without either, "Send reset link" falls
+     through to SMTP and throws (see the password-reset mail block in `.env.example`).
 4. Settings → Functions → Region: same region as the database (e.g. `sin1`, `fra1`). Cross-
    continent calls add ~150 ms to every query.
 5. Deploy. In the build log, confirm `prisma generate` and `prisma migrate deploy` ran and
    `_prisma_migrations` was created.
+
+### "APP_ORIGIN must be an absolute http(s) origin"
+
+The app refuses to build a reset link from an origin it cannot parse, because a forged
+`Host` header must never decide where the link points. The message means the variable is
+**set**, but the value is not a URL: a bare host without a scheme, a value pasted with the
+quotes `.env.example` used to show, `APP_ORIGIN=…` pasted whole, or full-width
+characters. A variable that is missing instead reports "APP_ORIGIN must be set outside
+development…", and Production and Preview are separate scopes.
+
+A refused value is now logged with the value itself and answered with "Password reset is
+unavailable", a form error, instead of an unhandled 500. A value that is accepted but not
+already canonical (bare host, quotes, trailing slash, a path) is logged as
+`APP_ORIGIN normalised to …`, so check the function log after a deploy. Vercel does
+**not** apply environment-variable edits to existing deployments — redeploy after
+changing it:
+<https://vercel.com/docs/environment-variables/managing-environment-variables>.
 
 ### If Vercel reports a missing `public` output directory
 
@@ -278,7 +304,8 @@ Do not "fix" it by adding `--output public` to the build script. `--output` is n
   limit multiplies by the number of warm functions, and it resets on cold start. Fine for a
   small party, not a real limiter.
 - Sessions are opaque tokens hashed in the DB (`ARCHITECTURE.md`), so no secret to rotate
-  and no JWT key to set. Nothing else needs an env var.
+  and no JWT key to set. Beyond `APP_ORIGIN` and one mail transport (§5), nothing
+  else needs an env var.
 - Neon free tier autosuspends when idle; the first request after a quiet period pays a cold
   start (`P1001` timeouts are usually this, not a bad URL).
 - `next build` uses webpack; Turbopack is dev-only here. If the build ever complains about the

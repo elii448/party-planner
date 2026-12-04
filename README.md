@@ -128,7 +128,8 @@ chromium` installs the system libraries it needs.
 - Changing a password revokes every other session.
 - Reset links carry a random token; only its SHA-256 is stored. Using a link deletes
   the row and revokes every session, so it cannot be replayed. Links are built from
-  `APP_ORIGIN`, which is required in production.
+  `APP_ORIGIN` — the deployment's absolute origin, required in production, with the
+  scheme and https (a bare host is read as `https://`).
 - Login attempts are rate limited in memory (10 failures per username+IP per five
   minutes). That is best-effort on a single server, not a distributed limiter.
 
