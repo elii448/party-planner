@@ -19,6 +19,10 @@ export type PollType = (typeof POLL_TYPES)[number];
 export const POLL_STATUSES = ["OPEN", "CLOSED"] as const;
 export type PollStatus = (typeof POLL_STATUSES)[number];
 
+/** Where a user is in the first-run tour. PENDING means it has never opened. */
+export const TOUR_STATUSES = ["PENDING", "IN_PROGRESS", "COMPLETED", "DISMISSED"] as const;
+export type TourStatus = (typeof TOUR_STATUSES)[number];
+
 export function isVisibility(value: string): value is Visibility {
   return (VISIBILITIES as readonly string[]).includes(value);
 }
@@ -41,6 +45,10 @@ export function isPollType(value: string): value is PollType {
 
 export function isPollStatus(value: string): value is PollStatus {
   return (POLL_STATUSES as readonly string[]).includes(value);
+}
+
+export function isTourStatus(value: string): value is TourStatus {
+  return (TOUR_STATUSES as readonly string[]).includes(value);
 }
 
 /** Organizers and co-organizers may run polls and the draw. */
