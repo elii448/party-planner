@@ -1,21 +1,25 @@
 # Deploying to Vercel
 
-The app has never been deployed. This is the runbook for taking the current checkout to a
-public Vercel URL, and the one code change that blocks it.
+This is the runbook for taking the current checkout to a public Vercel URL. The
+SQLite→Postgres switch described in §3 has been applied; the repo now carries the
+Postgres baseline migration, the split pooled/direct URLs, and a test harness that runs
+against Postgres. Read §3 as the record of what was done and what to repeat on a new
+environment, not as pending work.
 
 ## 1. Why it does not deploy as-is
 
-The app stores everything in a local SQLite file (`prisma/dev.db`, `DATABASE_URL="file:./dev.db"`).
-Vercel runs each request in a serverless function whose filesystem is read-only except `/tmp`,
-and `/tmp` is per-instance and discarded — so a `file:` database either fails to open, gets
-written to a copy that disappears, or silently loses every sign-up and party. There is no
-persistent disk to mount.
+The app used to store everything in a local SQLite file (`prisma/dev.db`,
+`DATABASE_URL="file:./dev.db"`). Vercel runs each request in a serverless function whose
+filesystem is read-only except `/tmp`, and `/tmp` is per-instance and discarded — so a
+`file:` database either fails to open, gets written to a copy that disappears, or silently
+loses every sign-up and party. There is no persistent disk to mount, which is why the
+database is now Postgres (Neon).
 
-A second constraint: Prisma migration SQL is dialect-specific. `prisma/migrations/**` is SQLite
-(SQLite `DATETIME` and `TEXT` columns) and cannot be applied to Postgres, so the migration
-history has to be replaced with a Postgres baseline. The Prisma *models* need no changes —
-`src/server/db.ts` and every service stay exactly as they are, and the "enums as strings"
-design ports over untouched.
+A second constraint: Prisma migration SQL is dialect-specific. The old
+`prisma/migrations/**` was SQLite (`DATETIME` and `TEXT` columns) and cannot be applied to
+Postgres, so the history was replaced with a Postgres baseline (§3c). The Prisma *models*
+needed no changes — `src/server/db.ts` and every service stayed exactly as they were, and
+the "enums as text" design ported over untouched.
 
 Everything else is already Vercel-compatible: Next.js 15 App Router, Server Actions, no
 middleware, no API routes, no client fetching, `bcryptjs` (pure JS, no native build), and the
@@ -57,7 +61,7 @@ disappears, but `prisma migrate deploy` does not speak `libsql://`. Migrations a
 `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN`. That migration step is the one thing that reaches outside
 the Vercel dashboard.
 
-## 3. Switch Prisma to Postgres (once)
+## 3. The Prisma/Postgres switch (applied — kept as the record)
 
 ### 3a. Create the database
 
@@ -98,26 +102,29 @@ new PrismaClient({
 });
 ```
 
-### 3c. Generate a Postgres baseline migration
+### 3c. The Postgres baseline migration
+
+The committed `prisma/migrations/0_init/migration.sql` was generated with the command below
+and then edited by hand (§3c note). Reproduce it the same way if the history is ever rebuilt:
 
 ```bash
 cd /home/popoy/projects/party-planner
-rm -rf prisma/migrations            # SQLite SQL; it cannot be reused
+rm -rf prisma/migrations            # the SQLite SQL cannot be reused
 mkdir -p prisma/migrations/0_init
 
 pnpm exec prisma migrate diff \
   --from-empty \
-  --to-schema prisma/schema.prisma \
+  --to-schema-datamodel prisma/schema.prisma \
   --script > prisma/migrations/0_init/migration.sql
 ```
 
-Older Prisma 6 releases spell the flag `--to-schema-datamodel`; use whichever the installed CLI
-accepts. If it complains that `DATABASE_URL` is unset, prefix the command with both Postgres
-URLs — `--from-empty` never connects, but the schema still has to load.
+Prisma 6.19 spells the flag `--to-schema-datamodel` (older docs say `--to-schema`). If the
+command complains that `DATABASE_URL` is unset, prefix both Postgres URLs — `--from-empty`
+never connects, but the schema still has to load.
 
 Two hand edits are required, because Prisma Migrate cannot express them:
 
-1. Create `prisma/migrations/migration_lock.toml`:
+1. Keep `prisma/migrations/migration_lock.toml` pinned to the new dialect:
 
    ```toml
    provider = "postgresql"
@@ -141,8 +148,8 @@ DATABASE_URL_UNPOOLED="postgresql://…" \
 pnpm exec prisma migrate deploy
 ```
 
-The local `prisma/dev.db` holds nothing worth migrating (demo seed only), so there is no data
-step.
+The old local `prisma/dev.db` held nothing worth migrating (demo seed only), so there was no
+data step: the baseline was applied to an empty database.
 
 ### 3e. Point local development at Postgres
 
@@ -156,7 +163,7 @@ DATABASE_URL_UNPOOLED="postgresql://postgres:party@localhost:5432/party_planner"
 ```bash
 docker run -d --name party-planner-db \
   -e POSTGRES_PASSWORD=party -e POSTGRES_DB=party_planner \
-  -p 5432:5432 postgres:16
+  -p 127.0.0.1:5432:5432 postgres:16
 pnpm db:deploy && pnpm db:seed && pnpm dev
 ```
 
@@ -164,14 +171,15 @@ Mirror the same note into `.env.example`.
 
 ### 3f. Move the test harness off `file:` URLs
 
-Four places hardcode a throwaway SQLite file and delete it to reset:
+Four places used to hardcode a throwaway SQLite file and delete it to reset. They now
+share `test/database-urls.ts` and `scripts/db-reset.ts`:
 
 | File | What to change |
 | --- | --- |
-| `test/setup.ts:1` | `process.env.DATABASE_URL = "…/party_planner_test"` (Postgres URL) |
-| `test/global-setup.ts` | replace `rmSync` of the `.db` file with a schema reset, then `prisma migrate deploy` |
-| `playwright.config.ts:5,30` | `rm -f /tmp/…db` becomes the same schema reset against a `party_planner_e2e` DB |
-| `scripts/smoke.mjs:33,146-152` | same for `party_planner_smoke`; the `-journal/-wal/-shm` cleanup disappears |
+| `test/setup.ts` | points `DATABASE_URL` at `party_planner_test` (`TEST_DATABASE_URL` overrides) |
+| `test/global-setup.ts` | `scripts/db-reset.ts`, then `prisma migrate deploy` |
+| `playwright.config.ts` | the same reset against `party_planner_e2e` in the `webServer` command |
+| `scripts/smoke.mjs` | the same reset against `party_planner_smoke`; `--keep-db` keeps its rows |
 
 Schema reset for a Postgres test database:
 

@@ -47,8 +47,9 @@
     },
     {
       "label": "db: reset and seed",
+      "detail": "Empties the local schema (reads DATABASE_URL from .env), then migrates and seeds",
       "type": "shell",
-      "command": "rm -f prisma/dev.db && pnpm db:deploy && pnpm db:seed",
+      "command": "pnpm exec tsx scripts/db-reset.ts --force && pnpm db:deploy && pnpm db:seed",
       "problemMatcher": []
     }
   ]

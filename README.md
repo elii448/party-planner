@@ -40,7 +40,7 @@ levels, and debugging setup.
 ## Stack
 
 Next.js 15 (App Router, server actions) · React 19 · TypeScript (strict) ·
-Tailwind CSS 4 · Prisma 6 · SQLite · Vitest · Playwright.
+Tailwind CSS 4 · Prisma 6 · PostgreSQL (Neon on Vercel) · Vitest · Playwright.
 
 ## Requirements
 
@@ -50,9 +50,10 @@ Tailwind CSS 4 · Prisma 6 · SQLite · Vitest · Playwright.
 ## Run it locally
 
 ```bash
+# Postgres on :5432, or point DATABASE_URL at a Neon branch (see .env.example)
 pnpm install
 cp .env.example .env
-pnpm db:deploy      # create prisma/dev.db from the checked-in migrations
+pnpm db:deploy      # apply the checked-in migrations
 pnpm db:seed        # optional: demo accounts and a party
 pnpm dev            # http://localhost:3000
 ```
@@ -69,7 +70,7 @@ Useful scripts:
 | `pnpm build` / `pnpm start` | Production build / serve |
 | `pnpm typecheck` | `tsc --noEmit` |
 | `pnpm lint` | ESLint (Next.js config) |
-| `pnpm test` | Vitest: services and validation against a throwaway SQLite file |
+| `pnpm test` | Vitest: services and validation against a throwaway Postgres database |
 | `pnpm test:e2e` | Playwright: the full flows at a 390×844 phone viewport |
 | `pnpm test:e2e:ui` | Playwright UI mode: pick tests, replay traces |
 | `pnpm smoke` | Boots a throwaway seeded server and walks the main screens |
@@ -89,7 +90,7 @@ chromium` installs the system libraries it needs.
 
 | Rule | Behaviour |
 | --- | --- |
-| One date poll per party | Enforced by a SQLite partial unique index plus a service check; create a *place* poll to ask about venues again. |
+| One date poll per party | Enforced by a Postgres partial unique index plus a service check; create a *place* poll to ask about venues again. |
 | Joining | Private parties: the invite link admits immediately. Public parties: the link honors the join policy (open join, or approval required). |
 | Visibility before joining | Public listings and pending-request pages show the listing fields only — name, host, join policy, confirmed date/place, member count. Details, polls, and members stay members-only. |
 | Roles | The creator can change visibility, join policy, and roles, and can promote co-organizers. Co-organizers create/close polls, review join requests, and run draws. Members vote and view. |
@@ -104,11 +105,13 @@ chromium` installs the system libraries it needs.
 
 - **Dates are strings, not timestamps.** A confirmed date is stored as `YYYY-MM-DD`
   and rendered as written; there are no times and no time-zone conversion in the MVP.
-- **SQLite for local dev.** Migrations live in `prisma/migrations`; a partial unique
-  index (`poll_one_date_per_party`) is written by hand. To move to Postgres, change
-  the datasource provider, regenerate the migration as a Postgres migration, and set
-  `DATABASE_URL`; the Prisma models need no changes.
-- The dev database file (`prisma/dev.db`) is gitignored.
+- **Postgres in every environment.** `DATABASE_URL` is the pooled endpoint the app
+  queries; `DATABASE_URL_UNPOOLED` is the direct one `prisma migrate` and Studio use.
+  `prisma/migrations/0_init` is the Postgres baseline, and the partial unique index
+  (`poll_one_date_per_party`) is appended to it by hand because Prisma cannot express
+  one. A local cluster and Neon run exactly the same SQL.
+- **No database on disk.** A Vercel function has no persistent filesystem, so data
+  lives in the provisioned Postgres (Neon). See `docs/DEPLOYMENT.md`.
 
 ## Security notes
 
@@ -145,7 +148,7 @@ src/server/actions/      server actions, one thin layer per domain
 src/components/          UI primitives, navigation, invite link, theme switch
 src/lib/                 enums, validation, formatting, calendar grid, theme
 prisma/                  schema, migrations, seed
-test/                    Vitest suites against a temporary SQLite database
+test/                    Vitest suites against throwaway Postgres databases
 e2e/                     Playwright specs (mobile viewport)
 scripts/                 smoke test: boots a seeded server and walks the app
 docs/                    architecture, codemap, feature recipe, testing, debugging

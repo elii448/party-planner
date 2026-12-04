@@ -9,7 +9,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    // One SQLite file is shared by the suite; keep files from interleaving.
+    // One Postgres database is shared by the suite; keep files from interleaving.
     fileParallelism: false,
     setupFiles: ["./test/setup.ts"],
     globalSetup: ["./test/global-setup.ts"],

@@ -1,5 +1,5 @@
-// Every "enum" lives here as a const tuple because SQLite has no native enum
-// type; the database stores these as plain strings.
+// Every "enum" lives here as a const tuple, and Postgres stores these as text
+// columns: the allowed value set belongs to the app, not to a database type.
 
 export const VISIBILITIES = ["PRIVATE", "PUBLIC"] as const;
 export type Visibility = (typeof VISIBILITIES)[number];

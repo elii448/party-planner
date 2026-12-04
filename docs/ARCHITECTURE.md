@@ -1,6 +1,6 @@
 # Architecture
 
-A single Next.js 15 App Router process, one SQLite file, server-rendered pages, and
+A single Next.js 15 App Router process, one Postgres database, server-rendered pages, and
 Server Actions for every write. No API routes, no client-side data fetching, no
 external services, no background jobs. If you remember one thing: **reads happen in
 Server Components, writes happen in Server Actions, and rules live in `src/server/`.**
@@ -13,7 +13,7 @@ Server Components, writes happen in Server Actions, and rules live in `src/serve
 ## Runtime shape
 
 ```
-Browser ──HTML form POST──▶ Next.js server action ──▶ service ──▶ Prisma ──▶ SQLite
+Browser ──HTML form POST──▶ Next.js server action ──▶ service ──▶ Prisma ──▶ Postgres
    ▲                                                                    │
    └────── revalidated RSC payload / redirect ◀── Server Components ◀───┘
 ```
@@ -22,7 +22,7 @@ Browser ──HTML form POST──▶ Next.js server action ──▶ service �
 | --- | --- | --- |
 | Rendering | React Server Components (App Router) | Pages are `async` and query Prisma directly |
 | Mutations | Server Actions (`"use server"`) | No fetch calls, no REST layer, no client caches to invalidate by hand |
-| Database | SQLite via Prisma 6, file `prisma/dev.db` | Single writer; tests and E2E each use their own file under `/tmp` |
+| Database | PostgreSQL (Neon) via Prisma 6 | One server; tests, E2E and smoke each reset their own database |
 | Auth | Opaque session cookie (`pp_session`), DB-backed | Every request does one indexed session lookup |
 | Styling | Tailwind CSS 4; colours are semantic tokens defined once in `src/app/globals.css` | No CSS modules, no component library; raw palette utilities are a bug |
 | Deployment | One Node process (`next start`) | In-memory rate limiting is per-process |
@@ -150,7 +150,7 @@ Field semantics that are easy to get wrong:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `User.email` | `String?` | Lowercased at the schema boundary; `NULL` for accounts created before email existed. Unique, and SQLite allows many `NULL`s |
+| `User.email` | `String?` | Lowercased at the schema boundary; `NULL` for accounts created before email existed. Unique, and Postgres allows many `NULL`s |
 | `PasswordResetToken.tokenHash` | `String @unique` | SHA-256 of the token in the emailed link. The row is deleted when the link is used |
 | `Party.visibility` | `String` | `PRIVATE` (invite link only) or `PUBLIC` (listed) |
 | `Party.joinPolicy` | `String` | `OPEN` or `APPROVAL`; forced to `OPEN` for private parties by `effectiveJoinPolicy` |
@@ -163,7 +163,7 @@ Field semantics that are easy to get wrong:
 | `PollOption.position` | `Int` | 0-based, unique per poll; new options append at max+1 |
 | `DrawAssignment` | — | `@@unique([drawId, giverId])` guarantees one gift per giver |
 
-"Enums" are plain strings because SQLite has no enum type. Their allowed values live in
+"Enums" are plain text columns, kept that way on purpose. Their allowed values live in
 `src/lib/enums.ts` **only** — never inline a string union in a service or a page.
 
 ## Invariants the system depends on
@@ -172,7 +172,7 @@ These are enforced in code and, where possible, in the database. Breaking one is
 even if the UI looks fine.
 
 1. **One date poll per party.** Partial unique index `poll_one_date_per_party`
-   (`prisma/migrations/20261203193000_one_date_poll_per_party/migration.sql`) plus a
+   (`prisma/migrations/0_init/migration.sql`, appended by hand) plus a
    pre-check in `createPoll` for a friendly message. Place/other polls are unlimited.
 2. **Non-members see 404, not 403.** `requireActiveParty` uses `notFound()`. Pending
    members may see the party shell but not its polls, members, or details.
@@ -318,5 +318,5 @@ before crossing them:
   mail, and everything else is pull-only. There is no queue, so a slow SMTP server
   slows that one request.
 - No way to leave or delete a party (`README.md` states this explicitly).
-- Single SQLite writer; anything long-running in a request will block writes.
+- One Postgres database for every function; a long transaction holds a connection and a pooler slot.
 - In-memory rate limiting does not survive a restart or scale past one process.

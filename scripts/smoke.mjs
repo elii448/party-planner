@@ -2,14 +2,14 @@
 /**
  * Smoke test — is the app alive and are the main screens sane?
  *
- * By default it boots a throwaway server on port 3200 against a fresh temp
+ * By default it boots a throwaway server on port 3200 against a fresh Postgres
  * database seeded with the demo party, walks the app as a phone-sized user, and
- * tears everything down. Nothing touches prisma/dev.db.
+ * tears everything down. Nothing touches the development database.
  *
  *   pnpm smoke                                  # isolated server + fresh seed (recommended)
  *   BASE_URL=http://127.0.0.1:3000 pnpm smoke   # check an already-running server
  *   SMOKE_PORT=3210 pnpm smoke                  # different port
- *   pnpm smoke --keep-db                        # keep /tmp/party-planner-smoke.db
+ *   pnpm smoke --keep-db                        # do not empty the smoke database first
  *
  * Exit code 0 = every step passed. 1 = at least one step failed (details printed).
  *
@@ -17,7 +17,7 @@
  * "did I break the app for a human?" in under a minute, including a real login.
  */
 import { spawn } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,8 +29,13 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PORT = Number(process.env.SMOKE_PORT ?? 3200);
 const EXTERNAL_BASE = process.env.BASE_URL;
 const BASE = EXTERNAL_BASE ?? `http://127.0.0.1:${PORT}`;
-const DB_PATH = "/tmp/party-planner-smoke.db";
-const DB_URL = `file:${DB_PATH}`;
+// Mirrors test/database-urls.ts — this file runs as plain Node, so it cannot
+// import that TypeScript module. Change both defaults together.
+const DB_URL =
+  process.env.SMOKE_DATABASE_URL ??
+  "postgresql://postgres:party@127.0.0.1:5432/party_planner_smoke";
+// `directUrl` must resolve for every Prisma CLI command, so export both.
+const DB_ENV = { DATABASE_URL: DB_URL, DATABASE_URL_UNPOOLED: DB_URL };
 const USERNAME = process.env.SMOKE_USER ?? "ada";
 const PASSWORD = process.env.SMOKE_PASSWORD ?? "party1234";
 const KEEP_DB = process.argv.includes("--keep-db");
@@ -90,10 +95,15 @@ function runPnpm(args, env = {}) {
   });
 }
 
+/** Run a repo script through pnpm so it sees the same PATH as every other step. */
+function runScript(args, env = {}) {
+  return runPnpm(["exec", "tsx", ...args], env);
+}
+
 function startServer() {
   const child = spawn("pnpm", ["dev", "--port", String(PORT)], {
     cwd: ROOT,
-    env: { ...process.env, DATABASE_URL: DB_URL },
+    env: { ...process.env, ...DB_ENV },
     stdio: ["ignore", "pipe", "pipe"],
     detached: true, // own process group, so we can kill next + turbopack together
   });
@@ -143,13 +153,17 @@ async function main() {
 
   try {
     if (fresh) {
-      for (const suffix of ["", "-journal", "-wal", "-shm"]) {
-        rmSync(`${DB_PATH}${suffix}`, { force: true });
+      if (KEEP_DB) {
+        console.log("  ... keeping the rows already in the smoke database");
+      } else {
+        console.log("  ... emptying the smoke database");
+        await runScript(["scripts/db-reset.ts"], DB_ENV);
       }
       console.log("  ... applying migrations");
-      await runPnpm(["exec", "prisma", "migrate", "deploy"], { DATABASE_URL: DB_URL });
+      await runPnpm(["exec", "prisma", "migrate", "deploy"], DB_ENV);
+      // The seed is re-runnable, so it also covers --keep-db on a fresh database.
       console.log("  ... seeding demo data");
-      await runPnpm(["exec", "tsx", "prisma/seed.ts"], { DATABASE_URL: DB_URL });
+      await runPnpm(["exec", "tsx", "prisma/seed.ts"], DB_ENV);
       console.log("  ... starting dev server");
       server = startServer();
       await waitForServer();
@@ -311,11 +325,6 @@ async function main() {
     await browser?.close().catch(() => undefined);
     stopServer(server);
     await sleep(500);
-    if (!KEEP_DB) {
-      for (const suffix of ["", "-journal", "-wal", "-shm"]) {
-        rmSync(`${DB_PATH}${suffix}`, { force: true });
-      }
-    }
   }
 
   const passed = results.filter((result) => result.ok).length;

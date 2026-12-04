@@ -1,10 +1,26 @@
 import { defineConfig, devices } from "@playwright/test";
 
 import { E2E_OUTBOX_PATH } from "./e2e/outbox";
+import { E2E_DATABASE_URL } from "./test/database-urls";
 
 const PORT = 3100;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
-const DATABASE_URL = "file:/tmp/party-planner-e2e.db";
+
+// `directUrl` must resolve for every CLI command, so both variables are set.
+// They go through the environment, never the shell command: a connection string
+// in `command` is visible in `ps`, echoes on failure, and its `&`/`;`/`'` would
+// be parsed by bash.
+const databaseEnv: Record<string, string> = {
+  ...(process.env as Record<string, string>),
+  DATABASE_URL: E2E_DATABASE_URL,
+  DATABASE_URL_UNPOOLED: E2E_DATABASE_URL,
+  // Keeps the dev-tools button out of the header, where it intercepts clicks
+  // meant for "Sign out" after a recompile.
+  NEXT_DISABLE_DEV_INDICATORS: "1",
+  MAIL_TRANSPORT: "outbox",
+  MAIL_OUTBOX_PATH: E2E_OUTBOX_PATH,
+  APP_ORIGIN: BASE_URL,
+};
 
 export default defineConfig({
   testDir: "./e2e",
@@ -26,10 +42,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // NEXT_DISABLE_DEV_INDICATORS keeps the dev-tools button out of the header,
-    // where it intercepts clicks meant for "Sign out" after a recompile.
-    command:
-      `bash -c 'rm -f /tmp/party-planner-e2e.db ${E2E_OUTBOX_PATH} && DATABASE_URL=${DATABASE_URL} pnpm exec prisma migrate deploy && NEXT_DISABLE_DEV_INDICATORS=1 MAIL_TRANSPORT=outbox MAIL_OUTBOX_PATH=${E2E_OUTBOX_PATH} APP_ORIGIN=${BASE_URL} DATABASE_URL=${DATABASE_URL} pnpm dev --port ${PORT}'`,
+    // An empty schema then `migrate deploy` replaces the old `rm -f /tmp/…db`.
+    command: `pnpm exec tsx scripts/db-reset.ts && pnpm exec prisma migrate deploy && pnpm dev --port ${PORT}`,
+    env: databaseEnv,
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,

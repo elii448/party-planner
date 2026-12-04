@@ -1,17 +1,22 @@
 // Party Planner data model.
 //
-// SQLite has no native enum type, so every "enum" column is a String that the
-// application narrows with a zod enum in src/lib/enums.ts. Dates that represent
-// a calendar day (not an instant) are stored as 'YYYY-MM-DD' strings so they can
-// never drift across time zones.
+// Postgres (Neon in production) is the only dialect. Every "enum" column is a
+// text column: the allowed values live in src/lib/enums.ts and are narrowed
+// with a zod enum, so the database carries no enum type to migrate. Dates that
+// represent a calendar day (not an instant) are stored as 'YYYY-MM-DD' strings
+// so they can never drift across time zones.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
+  // Pooled endpoint: what the running app connects to.
   url      = env("DATABASE_URL")
+  // Direct endpoint: what `prisma migrate` and Studio connect to. A transaction
+  // pooler (PgBouncer in front of Neon) cannot run DDL reliably.
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 model User {
