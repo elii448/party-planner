@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { TourTrigger } from "@/components/tour";
 import { PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/server/auth";
 
@@ -39,6 +40,14 @@ export default async function AccountPage() {
           Changing your password signs you out everywhere else.
         </p>
         <PasswordForm />
+      </section>
+
+      <section className="rounded-2xl border border-line bg-surface p-4 shadow-xs sm:p-5">
+        <h2 className="text-base font-semibold text-ink">Tour</h2>
+        <p className="mt-1 mb-4 text-sm text-ink-muted">
+          Reopen the walkthrough of the app — it picks up where you stopped.
+        </p>
+        <TourTrigger />
       </section>
     </div>
   );

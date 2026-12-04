@@ -12,7 +12,13 @@ export function uniqueUsername(prefix: string): string {
 
 export async function signUp(
   page: Page,
-  options: { prefix?: string; fullName?: string; password?: string } = {},
+  options: {
+    prefix?: string;
+    fullName?: string;
+    password?: string;
+    /** Keep the auto-opened tour on screen (e2e/tour.spec.ts). */
+    keepTour?: boolean;
+  } = {},
 ): Promise<{ username: string; password: string; email: string }> {
   const username = uniqueUsername(options.prefix ?? "guest");
   const password = options.password ?? "password123";
@@ -26,6 +32,15 @@ export async function signUp(
   await page.getByLabel("Confirm password").fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/parties$/);
+
+  // A new account auto-opens the tour. Close it so callers start on the party
+  // list; the tour spec opts out to drive the real overlay.
+  if (!options.keepTour) {
+    const tour = page.getByRole("region", { name: "Guided tour" });
+    if (await tour.count()) {
+      await tour.getByRole("button", { name: "Close" }).click();
+    }
+  }
 
   return { username, password, email };
 }

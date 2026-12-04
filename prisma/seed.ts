@@ -28,6 +28,16 @@ async function main() {
     data: { fullName: "Alan Turing", username: "alan", email: "alan@example.com", passwordHash },
   });
 
+  // The demo accounts are returning users: smoke and manual demos must not open
+  // the first-run tour over them. The permanent entry still opens it by hand.
+  await prisma.tourProgress.createMany({
+    data: [ada, grace, alan].map((user) => ({
+      userId: user.id,
+      step: "account",
+      status: "COMPLETED",
+    })),
+  });
+
   const party = await prisma.party.create({
     data: {
       name: "Ada's 30th",

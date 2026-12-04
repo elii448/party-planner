@@ -2,13 +2,21 @@ import Link from "next/link";
 
 import { AppNav } from "@/components/app-nav";
 import { ThemeSwitch } from "@/components/theme-switch";
+import { Tour } from "@/components/tour";
+import { resolveTourPlan } from "@/lib/tour";
 import { requireUser } from "@/server/auth";
 import { getTheme } from "@/server/theme";
+import { getTourFacts, getTourProgress } from "@/server/tour";
 import { signOutAction } from "@/server/actions/auth";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const theme = await getTheme();
+  const [tourProgress, tourFacts] = await Promise.all([
+    getTourProgress(user.id),
+    getTourFacts(user.id),
+  ]);
+  const tourPlan = resolveTourPlan(tourFacts, tourProgress?.step);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -52,6 +60,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28">{children}</main>
 
       <AppNav />
+      <Tour plan={tourPlan} status={tourProgress?.status ?? null} />
     </div>
   );
 }
