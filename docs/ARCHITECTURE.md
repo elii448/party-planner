@@ -254,7 +254,9 @@ Validation never lives in a page. Actions translate a `ZodError` with
 **Mail.** `src/server/mail.ts` is the only outbound path: `sendPasswordResetEmail`
 goes through a transport resolved per call. An explicit `MAIL_TRANSPORT` wins;
 otherwise development and tests use the `outbox`, and every other environment picks
-`resend` when `RESEND_API_KEY` is set or `smtp` when it is not. `EMAIL_FROM` (or the
+`resend` when `RESEND_API_KEY` is set, `smtp` when only `SMTP_URL` is set, and
+refuses with a `MailConfigError` when neither is — so a missing key is never
+reported as a missing `SMTP_URL`. `EMAIL_FROM` (or the
 older `MAIL_FROM`) is the verified sender for either real transport. `smtp` needs
 `SMTP_URL` and forces STARTTLS; `resend` posts to the Resend HTTP API, which is the
 one to use on a serverless host — there is no SMTP handshake to survive a function

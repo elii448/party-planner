@@ -29,7 +29,7 @@ There is no Prettier config; formatting is by hand, matching surrounding code.
 ## 3. Functional and unit tests (Vitest)
 
 ```bash
-pnpm test                       # whole suite: 17 files, 140 tests
+pnpm test                       # whole suite: 18 files, 150 tests
 pnpm test:watch                 # watch mode
 pnpm exec vitest run test/polls.test.ts          # one file
 pnpm exec vitest run -t "reopen"                 # by test name

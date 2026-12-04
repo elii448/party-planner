@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MailConfigError, sendPasswordResetEmail } from "@/server/mail";
+import { checkMailConfig, MailConfigError, sendPasswordResetEmail } from "@/server/mail";
 
 let dir: string;
 let outbox: string;
@@ -62,6 +62,18 @@ describe("mail transport", () => {
 
     // Config faults are their own error class so the action can rethrow them.
     await expect(sendPasswordResetEmail(message)).rejects.toBeInstanceOf(MailConfigError);
+  });
+
+  it("refuses the documentation placeholder host without dialling it", async () => {
+    vi.stubEnv("MAIL_TRANSPORT", "smtp");
+    vi.stubEnv("SMTP_URL", "smtp://user:pass@smtp.example.com:587");
+    vi.stubEnv("EMAIL_FROM", "Party Planner <party@example.com>");
+
+    // A placeholder is a configuration fault, not a delivery fault the action has
+    // to swallow: nothing resolves, so no link can ever leave.
+    const sending = sendPasswordResetEmail(message);
+    await expect(sending).rejects.toBeInstanceOf(MailConfigError);
+    await expect(sending).rejects.toThrow(/documentation host/);
   });
 
   it("posts to Resend with the key, sender and link", async () => {
@@ -127,6 +139,49 @@ describe("mail transport", () => {
     expect(urls).toEqual(["https://api.resend.com/emails"]);
   });
 
+  it("prefers the key over a leftover SMTP_URL", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MAIL_TRANSPORT", "");
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    vi.stubEnv("EMAIL_FROM", "Party Planner <no-reply@pooper.party>");
+    vi.stubEnv("SMTP_URL", "smtp://user:pass@smtp.example.com:587");
+
+    let called = false;
+    vi.stubGlobal("fetch", async () => {
+      called = true;
+      return new Response(JSON.stringify({ id: "email_1" }), { status: 200 });
+    });
+
+    await sendPasswordResetEmail(message);
+
+    // The placeholder relay is never dialled: the key wins when MAIL_TRANSPORT is unset.
+    expect(called).toBe(true);
+  });
+
+  it("keeps an SMTP-only setup working without MAIL_TRANSPORT", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MAIL_TRANSPORT", "");
+    vi.stubEnv("RESEND_API_KEY", "");
+    vi.stubEnv("EMAIL_FROM", "Party Planner <no-reply@pooper.party>");
+    vi.stubEnv("SMTP_URL", "smtps://user:pass@mail.pooper.party:465");
+
+    expect(checkMailConfig()).toEqual({ ok: true });
+  });
+
+  it("names the missing configuration instead of blaming MAIL_TRANSPORT", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MAIL_TRANSPORT", "");
+    vi.stubEnv("RESEND_API_KEY", "");
+    vi.stubEnv("SMTP_URL", "");
+    vi.stubEnv("EMAIL_FROM", "Party Planner <no-reply@pooper.party>");
+
+    const result = checkMailConfig();
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toContain("No mail transport is configured");
+    expect(result.reason).toContain("RESEND_API_KEY");
+  });
+
   it("requires RESEND_API_KEY for the resend transport", async () => {
     vi.stubEnv("MAIL_TRANSPORT", "resend");
     vi.stubEnv("RESEND_API_KEY", "");
@@ -147,6 +202,31 @@ describe("mail transport", () => {
     // MailConfigError is rethrown by the action, so a bad key or an unverified
     // domain fails the request instead of telling the reader a link was sent.
     await expect(sendPasswordResetEmail(message)).rejects.toBeInstanceOf(MailConfigError);
+  });
+
+  it("accepts a real relay and reports the placeholder one", () => {
+    vi.stubEnv("MAIL_TRANSPORT", "smtp");
+    vi.stubEnv("EMAIL_FROM", "Party Planner <no-reply@pooper.party>");
+
+    vi.stubEnv("SMTP_URL", "smtp://user:pass@smtp.example.com:587");
+    const placeholder = checkMailConfig();
+    expect(placeholder.ok).toBe(false);
+    if (placeholder.ok) return;
+    expect(placeholder.reason).toContain("smtp.example.com");
+    expect(placeholder.reason).toContain("documentation host");
+
+    vi.stubEnv("SMTP_URL", "smtps://user:pass@mail.pooper.party:465");
+    expect(checkMailConfig()).toEqual({ ok: true });
+  });
+
+  it("refuses the outbox in production before a send is attempted", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MAIL_TRANSPORT", "outbox");
+
+    const result = checkMailConfig();
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toContain("outbox");
   });
 
   it("keeps a transient provider failure out of the config channel", async () => {

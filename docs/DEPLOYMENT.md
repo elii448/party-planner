@@ -234,10 +234,98 @@ cannot — connect a separate database to Preview instead), or guard the migrate
      `DATABASE_URL_UNPOOLED` (direct). Supabase / Aurora: set `DATABASE_URL_UNPOOLED` yourself.
    - Prisma Postgres: `DATABASE_URL` (direct, used by CLI commands) and `DATABASE_URL_POOLED`
      (used by the app, see §3b).
+   - **`APP_ORIGIN`** — required: the absolute origin that emailed reset links are
+     built from, e.g. `https://party.example.com`. It needs the scheme and must be
+     `https` in production; a bare host is read as `https://<host>`. The code reads
+     it on every request, but a deployment's environment is fixed when Vercel creates
+     that deployment — an edit does nothing until you redeploy (see *Troubleshooting*
+     below).
+   - **Mail** — `EMAIL_FROM` plus exactly one transport. The transport is chosen
+     per call in `src/server/mail.ts`:
+
+     | `MAIL_TRANSPORT` | `RESEND_API_KEY` | `SMTP_URL` | Selected |
+     | --- | --- | --- | --- |
+     | unset | set | anything | Resend — the key wins over a leftover `SMTP_URL` |
+     | unset | unset | set | SMTP |
+     | unset | unset | unset | none: the form reports that mail is not configured |
+     | `resend` | required | ignored | Resend |
+     | `smtp` | ignored | required | SMTP |
+     | `outbox` | ignored | ignored | outbox, refused when `NODE_ENV=production` |
+
+     For **Resend only**: set `RESEND_API_KEY` and `EMAIL_FROM`, and delete
+     `MAIL_TRANSPORT` and `SMTP_URL`. On Vercel prefer Resend — a serverless
+     function is a poor home for an SMTP session. Redeploy after any change.
+
+     Per scope, the same Resend setup is:
+
+     | Scope | `MAIL_TRANSPORT` | `RESEND_API_KEY` | `EMAIL_FROM` |
+     | --- | --- | --- | --- |
+     | Production | `resend` | set | sender on a verified domain |
+     | Preview (review apps) | `resend` | set | verified domain, or `Party Planner <onboarding@resend.dev>` |
+     | Development (local, Vitest, E2E) | leave unset | ignored | — the outbox is the test inbox |
+
+     Naming `MAIL_TRANSPORT=resend` explicitly is worth it: a missing key then says
+     "RESEND_API_KEY must be set when MAIL_TRANSPORT=resend" instead of quietly
+     selecting another transport.
+
+     **Review apps.** A preview runs with `NODE_ENV=production`, so the outbox is
+     refused and Resend is selected as soon as the key exists — there is no code
+     switch to flip. Two values decide whether a test link is usable:
+
+     - `EMAIL_FROM` — the sandbox sender `onboarding@resend.dev` only delivers to the
+       Resend account owner, so request the reset for that address; a verified domain
+       can deliver to anyone.
+     - `APP_ORIGIN` — each preview has its own URL. Point it at the branch's stable
+       alias or at production, and remember a link built from a preview origin only
+       works against the database that preview uses. A preview sharing the production
+       database with `APP_ORIGIN` set to the production alias gives a link that opens
+       production, which is usually what you want for a mail test.
+
+     Redeploy the branch after adding or changing the variables: previews do not pick
+     up environment edits either.
 4. Settings → Functions → Region: same region as the database (e.g. `sin1`, `fra1`). Cross-
    continent calls add ~150 ms to every query.
 5. Deploy. In the build log, confirm `prisma generate` and `prisma migrate deploy` ran and
    `_prisma_migrations` was created.
+
+### "password reset mail failed" in the function log
+
+The form says "If that email is registered, we sent a link" and nothing arrives. That
+answer is deliberate — it must not reveal whether an account exists — so only the **log**
+tells the truth. `getaddrinfo ENOTFOUND smtp.example.com` (or `EBUSY`/`EDNS` on Vercel,
+which wraps the same failure) means the transport was configured with the placeholder from
+`.env.example`.
+
+- A documentation host as the mail host (`example.com`, `example.net`, `example.org`,
+  `.test`, `.invalid`, `localhost`) is refused *before* anything is dialled and logged as
+  `password reset is unavailable: SMTP_URL points at …`, identically for every address.
+  Replace it with the real relay.
+- `No mail transport is configured` means neither a key nor `SMTP_URL` reached the
+  deployment — check the Production scope and redeploy. Without `MAIL_TRANSPORT` the key
+  wins; SMTP is only selected when `SMTP_URL` is set and the key is not.
+- On Vercel prefer Resend: set `RESEND_API_KEY` and `EMAIL_FROM`, and remove
+  `MAIL_TRANSPORT`/`SMTP_URL` so the key is selected automatically. A serverless function
+  is a poor home for an SMTP session anyway.
+- `EMAIL_FROM` must be on a domain verified with the provider, and not the
+  `resend.dev` test sender — that one only delivers to the account owner.
+- Redeploy: environment-variable edits do not reach an existing deployment.
+
+### "APP_ORIGIN must be an absolute http(s) origin"
+
+The app refuses to build a reset link from an origin it cannot parse, because a forged
+`Host` header must never decide where the link points. The message means the variable is
+**set**, but the value is not a URL: a bare host without a scheme, a value pasted with the
+quotes `.env.example` used to show, `APP_ORIGIN=…` pasted whole, or full-width
+characters. A variable that is missing instead reports "APP_ORIGIN must be set outside
+development…", and Production and Preview are separate scopes.
+
+A refused value is now logged with the value itself and answered with "Password reset is
+unavailable", a form error, instead of an unhandled 500. A value that is accepted but not
+already canonical (bare host, quotes, trailing slash, a path) is logged as
+`APP_ORIGIN normalised to …`, so check the function log after a deploy. Vercel does
+**not** apply environment-variable edits to existing deployments — redeploy after
+changing it:
+<https://vercel.com/docs/environment-variables/managing-environment-variables>.
 
 ### If Vercel reports a missing `public` output directory
 
@@ -278,7 +366,8 @@ Do not "fix" it by adding `--output public` to the build script. `--output` is n
   limit multiplies by the number of warm functions, and it resets on cold start. Fine for a
   small party, not a real limiter.
 - Sessions are opaque tokens hashed in the DB (`ARCHITECTURE.md`), so no secret to rotate
-  and no JWT key to set. Nothing else needs an env var.
+  and no JWT key to set. Beyond `APP_ORIGIN` and one mail transport (§5), nothing
+  else needs an env var.
 - Neon free tier autosuspends when idle; the first request after a quiet period pays a cold
   start (`P1001` timeouts are usually this, not a bad URL).
 - `next build` uses webpack; Turbopack is dev-only here. If the build ever complains about the
