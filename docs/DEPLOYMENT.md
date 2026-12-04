@@ -240,9 +240,49 @@ cannot — connect a separate database to Preview instead), or guard the migrate
      it on every request, but a deployment's environment is fixed when Vercel creates
      that deployment — an edit does nothing until you redeploy (see *Troubleshooting*
      below).
-   - **Mail** — `EMAIL_FROM` plus one transport: `RESEND_API_KEY`, or
-     `MAIL_TRANSPORT=smtp` with `SMTP_URL`. Without either, "Send reset link" falls
-     through to SMTP and throws (see the password-reset mail block in `.env.example`).
+   - **Mail** — `EMAIL_FROM` plus exactly one transport. The transport is chosen
+     per call in `src/server/mail.ts`:
+
+     | `MAIL_TRANSPORT` | `RESEND_API_KEY` | `SMTP_URL` | Selected |
+     | --- | --- | --- | --- |
+     | unset | set | anything | Resend — the key wins over a leftover `SMTP_URL` |
+     | unset | unset | set | SMTP |
+     | unset | unset | unset | none: the form reports that mail is not configured |
+     | `resend` | required | ignored | Resend |
+     | `smtp` | ignored | required | SMTP |
+     | `outbox` | ignored | ignored | outbox, refused when `NODE_ENV=production` |
+
+     For **Resend only**: set `RESEND_API_KEY` and `EMAIL_FROM`, and delete
+     `MAIL_TRANSPORT` and `SMTP_URL`. On Vercel prefer Resend — a serverless
+     function is a poor home for an SMTP session. Redeploy after any change.
+
+     Per scope, the same Resend setup is:
+
+     | Scope | `MAIL_TRANSPORT` | `RESEND_API_KEY` | `EMAIL_FROM` |
+     | --- | --- | --- | --- |
+     | Production | `resend` | set | sender on a verified domain |
+     | Preview (review apps) | `resend` | set | verified domain, or `Party Planner <onboarding@resend.dev>` |
+     | Development (local, Vitest, E2E) | leave unset | ignored | — the outbox is the test inbox |
+
+     Naming `MAIL_TRANSPORT=resend` explicitly is worth it: a missing key then says
+     "RESEND_API_KEY must be set when MAIL_TRANSPORT=resend" instead of quietly
+     selecting another transport.
+
+     **Review apps.** A preview runs with `NODE_ENV=production`, so the outbox is
+     refused and Resend is selected as soon as the key exists — there is no code
+     switch to flip. Two values decide whether a test link is usable:
+
+     - `EMAIL_FROM` — the sandbox sender `onboarding@resend.dev` only delivers to the
+       Resend account owner, so request the reset for that address; a verified domain
+       can deliver to anyone.
+     - `APP_ORIGIN` — each preview has its own URL. Point it at the branch's stable
+       alias or at production, and remember a link built from a preview origin only
+       works against the database that preview uses. A preview sharing the production
+       database with `APP_ORIGIN` set to the production alias gives a link that opens
+       production, which is usually what you want for a mail test.
+
+     Redeploy the branch after adding or changing the variables: previews do not pick
+     up environment edits either.
 4. Settings → Functions → Region: same region as the database (e.g. `sin1`, `fra1`). Cross-
    continent calls add ~150 ms to every query.
 5. Deploy. In the build log, confirm `prisma generate` and `prisma migrate deploy` ran and
@@ -260,6 +300,9 @@ which wraps the same failure) means the transport was configured with the placeh
   `.test`, `.invalid`, `localhost`) is refused *before* anything is dialled and logged as
   `password reset is unavailable: SMTP_URL points at …`, identically for every address.
   Replace it with the real relay.
+- `No mail transport is configured` means neither a key nor `SMTP_URL` reached the
+  deployment — check the Production scope and redeploy. Without `MAIL_TRANSPORT` the key
+  wins; SMTP is only selected when `SMTP_URL` is set and the key is not.
 - On Vercel prefer Resend: set `RESEND_API_KEY` and `EMAIL_FROM`, and remove
   `MAIL_TRANSPORT`/`SMTP_URL` so the key is selected automatically. A serverless function
   is a poor home for an SMTP session anyway.

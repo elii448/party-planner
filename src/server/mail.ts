@@ -187,8 +187,9 @@ async function resendTransport(message: MailMessage): Promise<void> {
  *
  * An explicit MAIL_TRANSPORT always wins. Otherwise development and tests use the
  * outbox (a real key in .env must not mail a real person from a laptop), and every
- * other environment uses Resend when a key is present, falling back to SMTP so a
- * missing configuration still fails loudly.
+ * other environment uses Resend when a key is present, SMTP when only SMTP_URL is
+ * set, and refuses when neither is: silencing a hostless send is what made an
+ * unconfigured deployment blame a variable nobody had set.
  */
 export function resolveTransport(): Transport {
   const configured = process.env.MAIL_TRANSPORT?.trim().toLowerCase();
@@ -205,7 +206,14 @@ export function resolveTransport(): Transport {
 
   if (process.env.RESEND_API_KEY?.trim()) return resendTransport;
 
-  return smtpTransport;
+  // An SMTP-only setup stays valid — MAIL_TRANSPORT=smtp is optional — but nothing
+  // is configured must not be reported as "MAIL_TRANSPORT=smtp has no SMTP_URL",
+  // which reads like a leftover variable rather than a missing key.
+  if (process.env.SMTP_URL?.trim()) return smtpTransport;
+
+  throw new MailConfigError(
+    "No mail transport is configured. Set RESEND_API_KEY and EMAIL_FROM (preferred on a serverless host), or set MAIL_TRANSPORT=smtp together with SMTP_URL.",
+  );
 }
 
 /**

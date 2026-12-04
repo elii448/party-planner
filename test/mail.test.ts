@@ -139,6 +139,49 @@ describe("mail transport", () => {
     expect(urls).toEqual(["https://api.resend.com/emails"]);
   });
 
+  it("prefers the key over a leftover SMTP_URL", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MAIL_TRANSPORT", "");
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    vi.stubEnv("EMAIL_FROM", "Party Planner <no-reply@pooper.party>");
+    vi.stubEnv("SMTP_URL", "smtp://user:pass@smtp.example.com:587");
+
+    let called = false;
+    vi.stubGlobal("fetch", async () => {
+      called = true;
+      return new Response(JSON.stringify({ id: "email_1" }), { status: 200 });
+    });
+
+    await sendPasswordResetEmail(message);
+
+    // The placeholder relay is never dialled: the key wins when MAIL_TRANSPORT is unset.
+    expect(called).toBe(true);
+  });
+
+  it("keeps an SMTP-only setup working without MAIL_TRANSPORT", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MAIL_TRANSPORT", "");
+    vi.stubEnv("RESEND_API_KEY", "");
+    vi.stubEnv("EMAIL_FROM", "Party Planner <no-reply@pooper.party>");
+    vi.stubEnv("SMTP_URL", "smtps://user:pass@mail.pooper.party:465");
+
+    expect(checkMailConfig()).toEqual({ ok: true });
+  });
+
+  it("names the missing configuration instead of blaming MAIL_TRANSPORT", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MAIL_TRANSPORT", "");
+    vi.stubEnv("RESEND_API_KEY", "");
+    vi.stubEnv("SMTP_URL", "");
+    vi.stubEnv("EMAIL_FROM", "Party Planner <no-reply@pooper.party>");
+
+    const result = checkMailConfig();
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toContain("No mail transport is configured");
+    expect(result.reason).toContain("RESEND_API_KEY");
+  });
+
   it("requires RESEND_API_KEY for the resend transport", async () => {
     vi.stubEnv("MAIL_TRANSPORT", "resend");
     vi.stubEnv("RESEND_API_KEY", "");
