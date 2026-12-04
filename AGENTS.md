@@ -5,7 +5,7 @@ and place by poll, keep the confirmed details, see every party date on a calenda
 the exchange-gift draw.
 
 **Stack:** Next.js 15 (App Router, Server Actions, Turbopack) · React 19 · TypeScript
-strict · Tailwind CSS 4 · Prisma 6 + SQLite · Vitest · Playwright.
+strict · Tailwind CSS 4 · Prisma 6 + PostgreSQL (Neon) · Vitest · Playwright.
 **Start here:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) → [`docs/CODEMAP.md`](docs/CODEMAP.md)
 → [`docs/ADDING-A-FEATURE.md`](docs/ADDING-A-FEATURE.md). Verification and debugging:
 [`docs/TESTING.md`](docs/TESTING.md), [`docs/DEBUGGING.md`](docs/DEBUGGING.md).
@@ -20,7 +20,8 @@ wsl.exe -e bash /home/popoy/projects/party-planner/.dev/wsl-run.sh bash -lc 'pnp
 ```
 
 In a VS Code terminal (zsh) plain `pnpm …` already works. Use **pnpm only** (never npm or
-yarn). Ports: 3000 dev · 3100 E2E · 3200 smoke · 5555 Studio · 9229/9230 inspector.
+yarn). Ports: 5432 Postgres · 3000 dev · 3100 E2E · 3200 smoke · 5555 Studio ·
+9229/9230 inspector.
 
 ## Commands
 
@@ -29,7 +30,7 @@ yarn). Ports: 3000 dev · 3100 E2E · 3200 smoke · 5555 Studio · 9229/9230 ins
 | Dev server | `pnpm dev` (http://localhost:3000) |
 | Debug server | `pnpm dev:debug`, then attach to **:9230** (app code); :9229 is the CLI process |
 | Types / lint | `pnpm typecheck` · `pnpm lint` |
-| Functional + unit tests | `pnpm test` (87 tests, ~9 s, throwaway SQLite) |
+| Functional + unit tests | `pnpm test` (113 tests, ~10 s, throwaway Postgres) |
 | End-to-end | `pnpm test:e2e` (20 tests in 7 specs, ~2 min, port 3100, mobile 390×844) |
 | Smoke (fresh seeded server) | `pnpm smoke` (15 checks, ~45 s, port 3200) |
 | Breakpoint, no editor | `pnpm debug --break src/server/auth.ts:109 --url /login` (starts the inspector itself) |
@@ -69,7 +70,7 @@ yarn). Ports: 3000 dev · 3100 E2E · 3200 smoke · 5555 Studio · 9229/9230 ins
 7. **Dates are `YYYY-MM-DD` strings**, never timestamps; no time-zone conversion anywhere.
 8. Passwords: bcrypt cost 12, never stored or returned in plaintext. Sessions are opaque
    32-byte tokens; the DB stores their SHA-256.
-9. Enum values live only in `src/lib/enums.ts`; SQLite stores them as strings.
+9. Enum values live only in `src/lib/enums.ts`; Postgres stores them as text columns.
 10. Roles: ORGANIZER (lead: visibility, join policy, roles) ⊃ CO_ORGANIZER (polls, join
     requests, draw) ⊃ MEMBER (vote, view).
 11. Colours use only the `--pp-*` tokens in `src/app/globals.css`; a raw palette utility

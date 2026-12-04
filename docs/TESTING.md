@@ -6,7 +6,7 @@ Five checks, cheapest first. A change is done when all five pass.
 | --- | --- | --- | --- | --- |
 | 1 | Types | `pnpm typecheck` | ~4 s | No type regressions |
 | 2 | Lint | `pnpm lint` | ~5 s | Next.js + TS rules, hooks, a11y |
-| 3 | Functional + unit | `pnpm test` | ~7 s | Rules hold against a real SQLite DB |
+| 3 | Functional + unit | `pnpm test` | ~10 s | Rules hold against a real Postgres DB |
 | 4 | End-to-end | `pnpm test:e2e` | ~1.5 min | A person can complete each flow on a phone |
 | 5 | Smoke | `pnpm smoke` | ~45 s | The app boots, seeds, and the main screens render |
 
@@ -29,7 +29,7 @@ There is no Prettier config; formatting is by hand, matching surrounding code.
 ## 3. Functional and unit tests (Vitest)
 
 ```bash
-pnpm test                       # whole suite: 13 files, 87 tests
+pnpm test                       # whole suite: 15 files, 113 tests
 pnpm test:watch                 # watch mode
 pnpm exec vitest run test/polls.test.ts          # one file
 pnpm exec vitest run -t "reopen"                 # by test name
@@ -43,11 +43,13 @@ pnpm exec vitest run test/polls.test.ts -t "tie" # one test
 - `test/theme.test.ts` is the pattern for a pure test that needs no database: it imports
   `src/lib/theme.ts` and reads `src/app/globals.css`. One of its cases statically scans
   `src` for raw palette utilities, so a missed colour token fails `pnpm test`.
-- `DATABASE_URL` is forced to `file:/tmp/party-planner-test.db` by `test/setup.ts` (runs
-  in every worker) and again by `test/global-setup.ts`, which deletes the file and runs
-  `prisma migrate deploy` once per suite. Nothing touches `prisma/dev.db`.
-- `fileParallelism: false` — one SQLite file is shared by the suite, so files must not
-  interleave.
+- `DATABASE_URL` is forced to the `party_planner_test` Postgres database by
+  `test/setup.ts` (runs in every worker); `test/global-setup.ts` empties its schema with
+  `scripts/db-reset.mjs` and then runs `prisma migrate deploy` once per suite. Nothing
+  touches the dev database. Override the host with `TEST_DATABASE_URL` — the harness
+  **empties** that database's `public` schema on every run, so never point it at data you
+  want to keep.
+- `fileParallelism: false` — the suite shares one database, so files must not interleave.
 - Suites that touch tables call `resetDatabase()` (`test/db.ts`) in `beforeEach`. It
   deletes in FK-safe order.
 - `createTestUser()` (`test/factories.ts`) hashes with bcrypt cost 4 — verification reads
@@ -99,9 +101,9 @@ PWDEBUG=1 pnpm exec playwright test -g "date poll" # inspector + pauses
 
 **How it is wired** (`playwright.config.ts`):
 
-- Own dev server on **port 3100** (`webServer.command`): deletes
-  `/tmp/party-planner-e2e.db`, runs `prisma migrate deploy` against it, then
-  `pnpm dev --port 3100`. `reuseExistingServer` is true outside CI — a leftover server
+- Own dev server on **port 3100** (`webServer.command`): empties the
+  `party_planner_e2e` database with `scripts/db-reset.mjs`, runs `prisma migrate
+  deploy` against it, then `pnpm dev --port 3100`. `reuseExistingServer` is true outside CI — a leftover server
   from a previous run is reused, which is usually desirable but can surprise you if you
   changed `next.config.ts`.
 - One project `mobile-chromium` at **390×844** — every spec runs at phone size. If a
@@ -138,14 +140,14 @@ without understanding why it was slow.
 ## 5. Smoke test
 
 ```bash
-pnpm smoke                                   # isolated: fresh temp DB + seed + server on :3200
+pnpm smoke                                   # isolated: fresh smoke database + seed + server on :3200
 BASE_URL=http://127.0.0.1:3000 pnpm smoke    # against a server you already run
 SMOKE_PORT=3210 pnpm smoke                   # different port
-pnpm smoke --keep-db                         # keep /tmp/party-planner-smoke.db to poke at
+pnpm smoke --keep-db                         # keep the rows already in the smoke database
 ```
 
-`scripts/smoke.mjs` boots a throwaway server (migrations + `prisma/seed.ts` against
-`/tmp/party-planner-smoke.db`), signs in as `ada`/`party1234`, and visits: login,
+`scripts/smoke.mjs` boots a throwaway server (schema reset + migrations + `prisma/seed.ts`
+against `party_planner_smoke`), signs in as `ada`/`party1234`, and visits: login,
 `/parties`, the party, polls, the closed poll, roulette, members, calendar, account,
 roulettes. The theme switch renders on the header and auth screens it visits, so the
 header must fit at 390 px. It fails on a missing element, a console/page error, or any
@@ -174,7 +176,7 @@ the `read_image` tool when a visual change is claimed.
 | Symptom | Likely cause | Do this |
 | --- | --- | --- |
 | `test:e2e` fails only on the first run | Stale server on 3100 with old code | `pkill -f "next dev"` in WSL, rerun |
-| Everything fails with `P1001`/`no such table` | `DATABASE_URL` not set to the temp DB | Run through `pnpm test`/`pnpm test:e2e`, not `vitest` directly with a dev `.env` |
+| Everything fails with `P1001`/missing table | No Postgres on 5432, or `DATABASE_URL` not set to the test DB | Start the cluster, then run through `pnpm test`/`pnpm test:e2e`, not `vitest` directly with a dev `.env` |
 | Prisma error `P2021`/unknown field after a migration | Client not regenerated | `pnpm db:generate` |
 | Vitest: `Cannot find module '@/...'` | Imported outside the alias/`test` include | Check the alias in `vitest.config.mts`, keep tests under `test/` |
 | E2E: `getByRole(...).first()` timeout with strict-mode violation | Duplicate matching element (mobile + desktop markup) | Tighten the locator or use `.first()` deliberately |
@@ -192,6 +194,11 @@ There is no CI workflow in the repo yet. If you add one, the whole contract is:
 - pnpm exec playwright install --with-deps chromium
 - pnpm typecheck && pnpm lint && pnpm test && pnpm test:e2e
 ```
+
+`test` and `test:e2e` need a Postgres and read `TEST_DATABASE_URL` / `E2E_DATABASE_URL`
+(defaults: `127.0.0.1:5432`, databases `party_planner_test` / `party_planner_e2e`) — add a
+`postgres:16` service container on 5432 to the workflow. Both harnesses drop and recreate
+`public` in the database they name, so never point those variables at production.
 
 Set `CI=true` so Playwright uses the GitHub reporter, retries once, and refuses
 `test.only`. `pnpm smoke` is a good post-deploy check (`BASE_URL=https://…`), which is why

@@ -11,7 +11,7 @@ straight to the task at hand.
 | [`ADDING-A-FEATURE.md`](./ADDING-A-FEATURE.md) | You are adding or changing behaviour, with a checklist and anti-patterns |
 | [`TESTING.md`](./TESTING.md) | You need to prove a change works: functional, E2E, smoke, visual |
 | [`DEBUGGING.md`](./DEBUGGING.md) | Something is broken: WSL toolchain, VS Code attach, DB, common errors |
-| [`DEPLOYMENT.md`](./DEPLOYMENT.md) | You are shipping it: the SQLite-to-Postgres switch and the Vercel runbook |
+| [`DEPLOYMENT.md`](./DEPLOYMENT.md) | You are shipping it: the Postgres/Neon setup and the Vercel runbook |
 | [`../README.md`](../README.md) | You need the product rules and the user-facing promise |
 
 ## The two-minute tour
@@ -22,8 +22,8 @@ src/server/       Services: auth, access, parties, polls, draw, calendar, db, er
 src/server/actions/  Every mutation, one Server Action per operation
 src/lib/          Pure logic: enums, zod schemas, dates, calendar grid, ActionState
 src/components/   UI primitives (ui.tsx) + nav + a few client forms
-prisma/           schema, migrations, seed, local dev.db
-test/             Vitest: services and pure logic against a throwaway SQLite file
+prisma/           schema, Postgres migrations, seed
+test/             Vitest: services, database spec and pure logic against throwaway Postgres databases
 e2e/              Playwright: full user flows at a 390×844 mobile viewport
 scripts/          smoke.mjs (boot a seeded server, walk the screens) + debug.mjs (CLI breakpoints)
 docs/             this folder

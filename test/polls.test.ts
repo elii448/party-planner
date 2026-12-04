@@ -166,7 +166,7 @@ describe("listing polls", () => {
       topic: null,
       options: ["Garden", "Park"],
     });
-    // Pin the ordering: SQLite can give both creates the same millisecond.
+    // Pin the ordering so the assertion never depends on clock resolution.
     await prisma.poll.update({
       where: { id: first.id },
       data: { createdAt: new Date("2020-01-01T00:00:00.000Z") },

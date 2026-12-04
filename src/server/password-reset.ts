@@ -92,8 +92,9 @@ export async function resetPasswordWithToken(
     return { status: "invalid" };
   }
 
-  // bcrypt is deliberately slow (~250 ms at cost 12) and SQLite has one writer,
-  // so the hash is computed before the transaction opens, never inside it.
+  // bcrypt is deliberately slow (~250 ms at cost 12); hashing inside the
+  // transaction would pin a connection (and a pooler slot) for that long, so it
+  // is computed before the transaction opens.
   const passwordHash = await hashPassword(newPassword);
 
   const claimed = await prisma.$transaction(async (tx) => {

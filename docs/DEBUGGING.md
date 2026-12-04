@@ -27,10 +27,11 @@ Two consequences:
 | Node | `~/.local/node/bin/node` — v24.23.0 (project requires ≥20.11) |
 | pnpm | `~/.local/node/bin/pnpm` → v10.34.9 |
 | Chromium | `~/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome` |
-| Env file | `.env` with `DATABASE_URL="file:./dev.db"` (Prisma resolves it next to `prisma/schema.prisma`) |
+| Env file | `.env` with `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct), both pointing at Postgres |
 
 | Port | Used by |
 | --- | --- |
+| 5432 | Postgres: dev, plus the `_test`/`_e2e`/`_smoke` databases |
 | 3000 | `pnpm dev` (your everyday server) |
 | 3100 | Playwright's managed server (only during `pnpm test:e2e`) |
 | 3200 | `pnpm smoke` (and 3201 in examples below) |
@@ -59,7 +60,7 @@ debugger runs inside WSL.
 | `pnpm debug` (no editor) | Headless breakpoints: starts the inspector if needed, prints frames and locals |
 | Launch **Next: attach to app server (:9230)** | Breakpoints in pages, Server Actions, services — the one you normally want. It needs the task above running first (an attach has nothing to connect to otherwise) |
 | Launch **Next: attach to dev CLI (:9229, rarely needed)** | The `next dev` launcher (loads `.env`, reads `next.config.ts`, spawns the server). No app code runs there — only useful when Next dies before `✓ Ready` |
-| Task **db: reset and seed** | `rm prisma/dev.db && pnpm db:deploy && pnpm db:seed` |
+| Task **db: reset and seed** | `pnpm exec tsx scripts/db-reset.ts --force && pnpm db:deploy && pnpm db:seed` |
 | Launch **Vitest: debug current test file** | Debugs the test file open in the editor |
 | Launch **Playwright: debug current spec (headed)** | Runs the spec in `@playwright/test`'s inspector with a visible browser |
 | Launch **Chromium: attach to Playwright browser (:9222)** | Browser-side breakpoints, for the remote-debugging command below |
@@ -210,24 +211,24 @@ and console per step. Screenshots land in `test-results/` on failure.
 
 ```bash
 pnpm db:studio                       # Prisma Studio at http://localhost:5555
-sqlite3 prisma/dev.db ".tables"
-sqlite3 prisma/dev.db "select username, fullName from User;"
+psql "$DATABASE_URL" -c '\dt'
+psql "$DATABASE_URL" -c 'select username, "fullName" from "User";'
 ```
 
 Watch out for which database you are looking at:
 
 | File | Owner |
 | --- | --- |
-| `prisma/dev.db` | your dev server |
-| `/tmp/party-planner-test.db` | Vitest (recreated every run) |
-| `/tmp/party-planner-e2e.db` | Playwright (recreated by the webServer command) |
-| `/tmp/party-planner-smoke.db` | `pnpm smoke` (`--keep-db` to inspect it) |
+| `party_planner` | your dev server |
+| `party_planner_test` | Vitest (schema emptied every run) |
+| `party_planner_e2e` | Playwright (schema emptied by the webServer command) |
+| `party_planner_smoke` | `pnpm smoke` (`--keep-db` to keep its rows) |
 
 Useful one-liners:
 
 ```bash
 # who is in a party, and in what state?
-sqlite3 prisma/dev.db "select u.username, m.role, m.status from Membership m join User u on u.id=m.userId join Party p on p.id=m.partyId where p.name='Ada''s 30th';"
+psql "$DATABASE_URL" -c "select u.username, m.role, m.status from \"Membership\" m join \"User\" u on u.id = m.\"userId\" join \"Party\" p on p.id = m.\"partyId\" where p.name like 'Ada%';"
 # nuke the demo data and rebuild it
 pnpm db:seed                          # re-runnable: deletes the seeded users and their parties
 ```
@@ -252,7 +253,7 @@ There is no logging library; do not add one for a debugging session.
 | Chromium: `error while loading shared libraries: libnss3.so` (or similar) | Missing libs for the Playwright build | Run through `.dev/wsl-run.sh`; re-run `.dev/chromium-libs.sh` if the cache was wiped |
 | `EADDRINUSE :3000` | Another dev server (often an old background job) | `ss -ltn \| grep :3000`, then kill that PID; or use `--port 3001` |
 | `EADDRINUSE :3100` during E2E | Leftover Playwright server; `reuseExistingServer` masks it in dev | Kill it and rerun; CI never reuses |
-| Prisma `P2021` / "table does not exist" | `DATABASE_URL` points somewhere unmigrated | `DATABASE_URL=file:… pnpm db:deploy` for that file |
+| Prisma `P2021` / "table does not exist" | That database has no migrations yet | `DATABASE_URL=postgresql://… pnpm db:deploy` against it |
 | Prisma: unknown field/argument after a schema change | Client not regenerated | `pnpm db:generate` (or restart `db:migrate`) |
 | "Too many attempts. Try again in a few minutes." | Login rate limit: 10 failures per username+IP per 5 min, in memory | Restart the dev server (clears it) or `resetRateLimit` in a test |
 | 404 on a party that exists | Membership is `PENDING` (or missing) — 404 is deliberate | Check `Membership.status`; approve the member |
@@ -267,7 +268,7 @@ There is no logging library; do not add one for a debugging session.
 ```bash
 # in WSL, from the repo root
 rm -rf .next node_modules/.cache            # build cache
-rm -f prisma/dev.db prisma/dev.db-journal   # local database
+pnpm exec tsx scripts/db-reset.ts --force   # empty the local schema (reads .env)
 pnpm db:deploy && pnpm db:seed             # migrations + demo data
 pnpm dev
 ```

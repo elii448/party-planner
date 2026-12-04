@@ -4,7 +4,7 @@ Project instructions live in **AGENTS.md** (kept tool-agnostic). Read it first:
 @AGENTS.md — the short version:
 
 - **Stack:** Next.js 15 App Router + Server Actions, React 19, TS strict, Tailwind 4,
-  Prisma 6 + SQLite, Vitest, Playwright.
+  Prisma 6 + PostgreSQL (Neon on Vercel), Vitest, Playwright.
 - **Writes** are Server Actions in `src/server/actions/` (guard → validate → service →
   `revalidatePath` → `redirect`). **Reads** are Server Components in `src/app/`.
   **Rules** live in `src/server/*.ts`; pure helpers in `src/lib/`.
