@@ -269,3 +269,42 @@ export async function sendPasswordResetEmail({
     url: resetUrl,
   });
 }
+
+export type EmailChangedNotice = {
+  /** The address being dropped — the reader who can no longer be reached otherwise. */
+  to: string;
+  fullName: string;
+  nextEmail: string | null;
+};
+
+/**
+ * Sent to the address that has just been removed. Without it a change of
+ * sign-in email is silent: the reader whose mailbox was quietly dropped has no
+ * other way to find out, and a hijacked session could repoint recovery and use
+ * "forgot password" unseen.
+ */
+export async function sendEmailChangedNotice({
+  to,
+  fullName,
+  nextEmail,
+}: EmailChangedNotice): Promise<void> {
+  const detail = nextEmail
+    ? `The account now uses ${nextEmail} to sign in.`
+    : "The account no longer has an email address, so password reset is unavailable until one is added back.";
+
+  const text = [
+    `Hello ${fullName},`,
+    "",
+    "The sign-in email on your Party Planner account was just changed.",
+    detail,
+    `The address this message was sent to (${to}) is no longer on the account.`,
+    "",
+    'If you did not make this change, someone may have access to your account. Use "Forgot your password?" on the login page to set a new password; that signs out every other device.',
+  ].join("\n");
+
+  await resolveTransport()({
+    to,
+    subject: "Your Party Planner sign-in email changed",
+    text,
+  });
+}
