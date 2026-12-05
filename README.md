@@ -14,8 +14,9 @@ levels, and debugging setup.
 
 ## What works today
 
-- **Accounts** — sign up with a full name, username, and password; log in; change
-  your password while signed in (which signs out your other devices).
+- **Accounts** — sign up with a full name, username, and password; log in; edit your
+  name, username, and email from the account page; change your password while
+  signed in (which signs out your other devices).
 - **Parties** — create a party, choose private or public, and for public parties
   choose open join or approval required. Private parties are reachable only through
   the invite link. Organizers promote members to co-organizer.
@@ -103,6 +104,7 @@ chromium` installs the system libraries it needs.
 | Date revoting | Reopening clears the date poll's votes, unpins `confirmedDate`, and increments the round. A confirmed place is untouched. |
 | Gift draw | Covers every active member, never assigns anybody themselves, needs at least two members, and each member can read only their own assignment. Running it again replaces the previous draw atomically. |
 | Password reset | An account email receives a single-use link that expires after 60 minutes, sets a new password, and signs every device out. An address with no account gets exactly the same answer as one with an account. |
+| Account details | A full name can be changed freely. A username or email another account already uses is refused per field. The email may be blank (no recovery address); password reset links go to whatever address is stored, and changing or removing the address retires any pending link, and the previous address is told. |
 | Access control | Non-members and pending requesters get a **404**, not a 403, so private party names never leak. |
 
 ## Data notes
@@ -126,6 +128,10 @@ chromium` installs the system libraries it needs.
   in production. The database stores only the SHA-256 of the token, and sessions
   expire after 30 days.
 - Changing a password revokes every other session.
+- Changing a username or email needs only the signed-in session, not the password
+  again. Sessions are keyed by user id, so other devices stay signed in.
+- Changing or clearing the sign-in email sends a notice to the address that was
+  dropped, so a silent takeover is detectable by the person who owned it.
 - Reset links carry a random token; only its SHA-256 is stored. Using a link deletes
   the row and revokes every session, so it cannot be replayed. Links are built from
   `APP_ORIGIN` — the deployment's absolute origin, required in production, with the

@@ -47,7 +47,7 @@ yarn). Ports: 5432 Postgres · 3000 dev · 3100 E2E · 3200 smoke · 5555 Studio
   `getCurrentUser` → `require*` guard → parse `FormData` with a `src/lib` validator →
   service → `revalidatePath` for every affected page → `redirect`.
 - **Rules:** business logic and Prisma transactions live in `src/server/*.ts`
-  (`parties`, `polls`, `draw`, `access`, `auth`). Pages and actions stay thin.
+  (`parties`, `polls`, `draw`, `access`, `auth`, `account`). Pages and actions stay thin.
 - **Pure logic:** `src/lib/` — enums, zod schemas, date formatting, calendar math,
   ActionState helpers. Cheap to unit test; keep it free of React/Prisma/next imports.
 - **UI:** primitives in `src/components/ui.tsx`; `"use client"` only for
@@ -93,7 +93,7 @@ mobile 390 px layout intact; `README.md`/`docs/` updated if behaviour or archite
 - `.dev/` is gitignored local tooling (WSL wrapper, screenshots, patch scripts). Do not
   treat it as product source or commit it.
 - Out of scope by design: email verification and SSO, notifications beyond the
-  password-reset email, maps, chat, payments, calendar sync, leaving/deleting a party.
-  Ask before crossing these.
+  password-reset and sign-in-email-changed emails, maps, chat, payments, calendar
+  sync, leaving/deleting a party. Ask before crossing these.
 - If a Windows-side file tool fails with `GetFileSecurityW EIO` on this UNC path, apply
   the edit from inside WSL (small Node script or `rm` + rewrite).

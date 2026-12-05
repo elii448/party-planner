@@ -128,6 +128,7 @@ match the surrounding file.
 | Reopen date poll | `polls.reopenDatePoll` | **transaction**: delete `Vote`s, `Poll` round/status, clear `Party.confirmedDate` |
 | Draw | `draw.runDraw` | **transaction**: delete old `Draw`+`DrawAssignment`, create new |
 | Password change | `actions/auth.ts` | `User.passwordHash` + revoke other `Session`s |
+| Name / username / email | `account.ts` (`updateFullName`, `updateIdentity`) | `User` row; an email change also retires outstanding reset links and notices the previous address; a uniqueness race is re-read per field |
 | Password reset | `password-reset.ts` | **transaction**: `User.passwordHash`, delete every `Session`, delete the used token |
 | Tour progress | `tour.ts` (`beginTour`, `setTourStep`, `dismissTour`, `completeTour`) | `TourProgress` row only |
 
@@ -209,7 +210,9 @@ even if the UI looks fine.
 `Secure` in production) holds 32 random bytes; `Session.tokenHash` holds SHA-256 of it.
 `getCurrentSession()` is read-only and safe in Server Components; `createSession` /
 `destroySession` write cookies and are Server-Action-only. Expired sessions are deleted
-lazily on read. Password changes call `revokeOtherSessions`.
+lazily on read. Password changes call `revokeOtherSessions`. Account details
+(name, username, email) are normalised and uniqueness-checked in `account.ts` and
+need only the session, not the password again.
 
 **Access.** `src/server/access.ts`. Three levels — `requireActiveParty` (any ACTIVE
 member), `requirePartyManager` (ORGANIZER or CO_ORGANIZER), `requirePartyLead`

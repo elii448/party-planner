@@ -28,7 +28,7 @@ Legend: **RSC** = React Server Component, **CC** = client component (`"use clien
 | `/join/[token]` | `src/app/(app)/join/[token]/page.tsx` | `requireUser` | Invite landing; join button |
 | `/calendar` | `src/app/(app)/calendar/page.tsx` | `requireUser` | Month grid + coming up/past (`?month=YYYY-MM`) |
 | `/roulettes` | `src/app/(app)/roulettes/page.tsx` | `requireUser` | Every party's draw, own assignment only |
-| `/account` | `src/app/(app)/account/page.tsx` | `requireUser` | Change password |
+| `/account` | `src/app/(app)/account/page.tsx` | `requireUser` | Profile, sign-in details, password, tour |
 | `*` | `src/app/not-found.tsx` | — | 404 page (also what non-members get) |
 
 Route groups: `(auth)` adds no chrome, `(app)` adds `requireUser` + header + bottom nav
@@ -64,11 +64,14 @@ the `pp_theme` cookie); global styles: `src/app/globals.css` (Tailwind import, t
 | `setTourStepAction` | `.../tour.ts:31` | `getCurrentUser` | `setTourStep` |
 | `dismissTourAction` | `.../tour.ts:39` | `getCurrentUser` | `dismissTour` |
 | `completeTourAction` | `.../tour.ts:47` | `getCurrentUser` | `completeTour` |
+| `updateFullNameAction` | `.../account.ts:50` | `getCurrentUser` | `updateFullName` |
+| `updateIdentityAction` | `.../account.ts:77` | `getCurrentUser` | `updateIdentity` |
 
-All of them end with `revalidatePath(...)` and a `redirect(...)` (except the auth
-actions that return `ActionState` after a password change, and the four tour actions,
-which are fire-and-forget writes from the overlay). No action returns data to the
-client beyond its `ActionState`.
+Every action either redirects or returns an `ActionState`; the ones that do not
+redirect (the auth actions that return `ActionState` after a password change, the two
+account actions, and the four tour actions, which are fire-and-forget writes from the
+overlay) revalidate only on a successful write. No action returns data to the client
+beyond its `ActionState`.
 
 ## Services
 
@@ -77,6 +80,7 @@ client beyond its `ActionState`.
 | `src/server/db.ts` | `prisma` | Singleton; reused across hot reloads |
 | `src/server/auth.ts` | `hashPassword`, `verifyPassword`, `hashSessionToken`, `issueSession`, `resolveSessionByToken`, `createSession`, `getCurrentSession`, `getCurrentUser`, `requireUser`, `destroySession`, `revokeOtherSessions`, `SESSION_COOKIE`, `SESSION_TTL_MS` | One of only three files that touch Next request APIs — with `access.ts` and the deliberate `theme.ts` |
 | `src/server/access.ts` | `getPartyMembership`, `requireActiveParty`, `requirePartyManager`, `requirePartyLead`, `listPartyMembers`, `listPendingRequests`, `listMyParties`, `listPublicParties`, `findPartyByInviteToken` | The 404-not-403 boundary |
+| `src/server/account.ts` | `updateFullName`, `updateIdentity` | Account details: trimming, the unique username/email rule, `null` email, and the P2002 re-read |
 | `src/server/theme.ts` | `getTheme` | `cache()`d `pp_theme` cookie read, shared by the root layout and `generateViewport`; deliberate request-API exception |
 | `src/server/parties.ts` | `newInviteToken`, `createParty`, `updateParty`, `joinByInviteToken`, `requestToJoinPublicParty`, `approveMembership`, `declineMembership`, `setMemberRole`, `countPendingRequests` | Membership lifecycle |
 | `src/server/polls.ts` | `listPolls`, `getPoll`, `findDatePoll`, `findOpenPlacePoll`, `createPoll`, `addOption`, `castVote`, `summarizePoll`, `findUserVote`, `closePoll`, `reopenDatePoll`, `confirmOption` | Active-poll queries, tallies, and the two transactions |
@@ -84,7 +88,7 @@ client beyond its `ActionState`.
 | `src/server/calendar.ts` | `listConfirmedDates` | Confirmed dates across active memberships |
 | `src/server/errors.ts` | `DomainError` | Rule violation, safe to show the user |
 | `src/server/rate-limit.ts` | `rateLimit`, `resetRateLimit`, `resetAllRateLimits`, `rateLimitEntryCount` | In-memory, single process, bounded map |
-| `src/server/mail.ts` | `sendPasswordResetEmail`, `resolveTransport`, `DEFAULT_OUTBOX_PATH` | SMTP or outbox, chosen per call; the outbox is refused in production |
+| `src/server/mail.ts` | `sendPasswordResetEmail`, `sendEmailChangedNotice`, `resolveTransport`, `DEFAULT_OUTBOX_PATH` | SMTP, Resend, or outbox, chosen per call; the outbox is refused in production |
 | `src/server/password-reset.ts` | `requestPasswordReset`, `isResetTokenUsable`, `resetPasswordWithToken`, `RESET_TOKEN_TTL_MINUTES` | Hashed single-use tokens; revocation transaction |
 | `src/server/tour.ts` | `getTourProgress`, `getTourFacts`, `beginTour`, `setTourStep`, `dismissTour`, `completeTour` | Per-account resume row; conditional PENDING -> IN_PROGRESS |
 
@@ -140,6 +144,7 @@ client beyond its `ActionState`.
 | Add a poll type | `POLL_TYPES` in `src/lib/enums.ts` → `pollTitle`/`optionLabel` in `src/lib/labels.ts` → option rendering/validation → poll form UI → tests |
 | Touch the draw algorithm | `derangeIds` in `src/server/draw.ts` + `test/draw.test.ts` |
 | Change auth/session behaviour | `src/server/auth.ts` + `src/server/actions/auth.ts` + `test/auth.test.ts`; cookie flags are security-sensitive |
+| Change account details (name, username, email) | `src/server/account.ts` + `src/server/actions/account.ts` + `test/account.test.ts`; username and email are unique columns |
 | Change the styling of a primitive | `src/components/ui.tsx` for the primitive; colours come from the `--pp-*` tokens in `src/app/globals.css` |
 | Add a test | functional: `test/<domain>.test.ts`; E2E: `e2e/<flow>.spec.ts` |
 | Change CI/runtime config | `next.config.ts`, `playwright.config.ts`, `vitest.config.mts`, `package.json` |
@@ -151,6 +156,7 @@ client beyond its `ActionState`.
 | --- | --- | --- |
 | `test/access.test.ts` | functional | 404 semantics, member lists, pending counts |
 | `test/auth.test.ts` | functional | bcrypt hashing, session issue/resolve/expire/revoke |
+| `test/account.test.ts` | functional | full-name rule, username/email uniqueness, `null` email, unchanged, P2002 race |
 | `test/calendar.test.ts` | unit + functional | month grid math, `listConfirmedDates` |
 | `test/draw.test.ts` | unit + functional | derangement properties, replace-on-rerun, assignment privacy |
 | `test/parties.test.ts` | functional | create, join policies, approval, roles, lists |
@@ -160,10 +166,11 @@ client beyond its `ActionState`.
 | `test/theme.test.ts` | unit | cookie allow-list/serialisation, token parity and contrast, source scan for raw palette utilities |
 | `test/password-reset.test.ts` | functional | email column: stored, many nulls, unique |
 | `test/reset-flow.test.ts` | functional | hashed at rest, single use, expiry, revoke-all, unknown-address no-op |
-| `test/mail.test.ts` | unit | outbox line shape, production refusal, SMTP config guard |
+| `test/mail.test.ts` | unit | outbox line shape, production refusal, SMTP config guard, email-changed notice |
 | `test/validation.test.ts` | unit | email required, trimmed, lowercased |
 | `test/app-origin.test.ts` | unit | `APP_ORIGIN` resolution: bare host, quotes, https in production, loopback refusal, dev-only header fallback |
 | `e2e/auth.spec.ts` | E2E | sign up → sign out → sign in → change password; validation |
+| `e2e/account.spec.ts` | E2E | full name, username (then sign-in with it), email change/clear, taken username, validation |
 | `e2e/parties.spec.ts` | E2E | private invite-only join; public approval flow |
 | `e2e/polls.spec.ts` | E2E | row-created date/place polls, active-only list, revote/repoll, tie pick |
 | `e2e/draw.spec.ts` | E2E | organizer draws, member sees only own assignment |
