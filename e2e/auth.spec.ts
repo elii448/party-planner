@@ -54,8 +54,10 @@ test("a host can sign up, sign out, sign in, and change their password", async (
     "Password changed. Other devices have been signed out.",
   );
 
-  // The old password no longer works; the new one does.
+  // The old password no longer works; the new one does. The account page has
+  // its own "Username" and password inputs, so wait for the login page first.
   await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Log in" }).click();
