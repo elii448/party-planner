@@ -5,6 +5,8 @@ import { TourTrigger } from "@/components/tour";
 import { PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/server/auth";
 
+import { IdentityForm } from "./identity-form";
+import { NameForm } from "./name-form";
 import { PasswordForm } from "./password-form";
 
 export const metadata: Metadata = { title: "Account" };
@@ -15,7 +17,10 @@ export default async function AccountPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Account" description="Your profile and password." />
+      <PageHeader
+        title="Account"
+        description="Your profile, sign-in details, and password."
+      />
 
       <section className="rounded-2xl border border-line bg-surface p-4 shadow-xs sm:p-5">
         <dl className="divide-y divide-line-subtle">
@@ -32,6 +37,23 @@ export default async function AccountPage() {
             <dd className="text-sm font-medium text-ink">{user.email ?? "Not set"}</dd>
           </div>
         </dl>
+      </section>
+
+      <section className="rounded-2xl border border-line bg-surface p-4 shadow-xs sm:p-5">
+        <h2 className="text-base font-semibold text-ink">Your name</h2>
+        <p className="mt-1 mb-5 text-sm text-ink-muted">
+          This is what other party members see.
+        </p>
+        <NameForm fullName={user.fullName} />
+      </section>
+
+      <section className="rounded-2xl border border-line bg-surface p-4 shadow-xs sm:p-5">
+        <h2 className="text-base font-semibold text-ink">Sign-in details</h2>
+        <p className="mt-1 mb-5 text-sm text-ink-muted">
+          Your username is what you sign in with. Your email is only used to reset your
+          password.
+        </p>
+        <IdentityForm username={user.username} email={user.email} />
       </section>
 
       <section className="rounded-2xl border border-line bg-surface p-4 shadow-xs sm:p-5">

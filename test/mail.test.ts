@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { checkMailConfig, MailConfigError, sendPasswordResetEmail } from "@/server/mail";
+import {
+  checkMailConfig,
+  MailConfigError,
+  sendEmailChangedNotice,
+  sendPasswordResetEmail,
+} from "@/server/mail";
 
 let dir: string;
 let outbox: string;
@@ -34,6 +39,34 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   rmSync(dir, { recursive: true, force: true });
+});
+
+describe("email changed notice", () => {
+  it("writes to the address that was dropped, not the new one", async () => {
+    await sendEmailChangedNotice({
+      to: "old@example.test",
+      fullName: "Ada Lovelace",
+      nextEmail: "new@example.test",
+    });
+
+    const [record, ...rest] = records();
+    expect(rest).toHaveLength(0);
+    expect(record?.to).toBe("old@example.test");
+    expect(record?.subject).toContain("sign-in email changed");
+    expect(record?.text).toContain("new@example.test");
+    expect(record?.text).toContain("old@example.test");
+  });
+
+  it("says password reset is unavailable when the address is removed", async () => {
+    await sendEmailChangedNotice({
+      to: "old@example.test",
+      fullName: "Ada Lovelace",
+      nextEmail: null,
+    });
+
+    const [record] = records();
+    expect(record?.text).toContain("no longer has an email address");
+  });
 });
 
 describe("mail transport", () => {
