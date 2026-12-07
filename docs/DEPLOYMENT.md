@@ -167,6 +167,10 @@ docker run -d --name party-planner-db \
 pnpm db:deploy && pnpm db:seed && pnpm dev
 ```
 
+A native cluster works too, and is what this WSL machine uses (no Docker there): install
+`postgresql`, `systemctl enable --now postgresql`, give the `postgres` role the password
+`party`, and create the four databases by hand. Full recipe:
+[`DEBUGGING.md`](DEBUGGING.md) → *Postgres: a native cluster, no Docker*.
 Mirror the same note into `.env.example`.
 
 ### 3f. Move the test harness off `file:` URLs

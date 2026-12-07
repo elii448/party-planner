@@ -33,8 +33,10 @@ levels, and debugging setup.
 - **Date revoting** — the pencil beside a confirmed date opens its poll; reopening
   unpins the confirmed date, clears the votes, and starts a new round. The new
   winner is confirmed when the poll closes.
-- **Roulette** — the organizer runs a gift draw over all active members; each member
-  sees only the name they are buying for. Redrawing replaces the previous draw.
+- **Roulette** — the gift draw covers all active members and each member sees only the
+  name they are buying for. The roulette starts **locked**: a manager unlocks it once
+  everyone has joined, and running the draw locks it again. Unlocking keeps the current
+  assignment until a new draw replaces it.
 - **Themes** — switch the app between light, medium (a warm, dimmer paper tone), and
   dark; the choice is remembered in this browser.
 - **First-run tour** — a new account gets a short, resumable walkthrough of every
@@ -102,7 +104,7 @@ chromium` installs the system libraries it needs.
 | Poll completion | Organizers close polls. A unique top count confirms immediately; a tie keeps the poll open until the organizer picks a winner. Closing with zero votes is refused. |
 | Poll list | The polls page lists only OPEN polls. Settled polls and the controls to create or change them live on the party page. |
 | Date revoting | Reopening clears the date poll's votes, unpins `confirmedDate`, and increments the round. A confirmed place is untouched. |
-| Gift draw | Covers every active member, never assigns anybody themselves, needs at least two members, and each member can read only their own assignment. Running it again replaces the previous draw atomically. |
+| Gift draw | A party's roulette starts locked, so nobody draws before everyone has joined. Organizers and co-organizers unlock it; a run covers every active member, never assigns anybody themselves, needs at least two members, and re-locks. Each member can read only their own assignment; a new draw replaces the previous one atomically, and unlocking keeps the old assignment readable until then. |
 | Password reset | An account email receives a single-use link that expires after 60 minutes, sets a new password, and signs every device out. An address with no account gets exactly the same answer as one with an account. |
 | Account details | A full name can be changed freely. A username or email another account already uses is refused per field. The email may be blank (no recovery address); password reset links go to whatever address is stored, and changing or removing the address retires any pending link, and the previous address is told. |
 | Access control | Non-members and pending requesters get a **404**, not a 403, so private party names never leak. |

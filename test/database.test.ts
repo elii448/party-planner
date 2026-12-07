@@ -110,6 +110,7 @@ describe("the live database", () => {
     expect(rows.map((row) => row.migration_name)).toEqual([
       "0_init",
       "20261204181100_add_tour_progress",
+      "20261207124457_roulette_lock",
     ]);
   });
 

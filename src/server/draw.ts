@@ -46,16 +46,37 @@ const drawInclude = {
 
 export type DrawRecord = Prisma.DrawGetPayload<{ include: typeof drawInclude }>;
 
-/** Running a draw replaces any earlier one: nobody keeps a stale assignment. */
+/**
+ * A roulette starts locked so the draw cannot run over a half-joined party.
+ * Running a draw consumes the manager's unlock and replaces any earlier draw in
+ * the same transaction: nobody keeps a stale assignment, and the party is locked
+ * again until somebody deliberately unlocks it.
+ *
+ * The unlock is claimed with a conditional update, so two managers drawing at the
+ * same time cannot both win: exactly one draw per unlock.
+ */
 export async function runDraw(partyId: string, createdById: string): Promise<DrawRecord> {
-  const members = await prisma.membership.findMany({
-    where: { partyId, status: "ACTIVE" },
-    select: { userId: true },
-  });
-
-  const pairs = derangeIds(members.map((member) => member.userId));
-
   return prisma.$transaction(async (tx) => {
+    const claimed = await tx.party.updateMany({
+      where: { id: partyId, rouletteUnlocked: true },
+      data: { rouletteUnlocked: false },
+    });
+    if (claimed.count === 0) {
+      throw new DomainError(
+        "ROULETTE_LOCKED",
+        "The roulette is locked. Unlock it before running the draw.",
+      );
+    }
+
+    // Read after the claim, inside the same transaction: a member approved just
+    // before this point is included. An undersized party throws, which rolls the
+    // claim back — the unlock is not spent, so the manager can retry after a join.
+    const members = await tx.membership.findMany({
+      where: { partyId, status: "ACTIVE" },
+      select: { userId: true },
+    });
+    const pairs = derangeIds(members.map((member) => member.userId));
+
     await tx.drawAssignment.deleteMany({ where: { draw: { partyId } } });
     await tx.draw.deleteMany({ where: { partyId } });
     return tx.draw.create({
@@ -66,6 +87,19 @@ export async function runDraw(partyId: string, createdById: string): Promise<Dra
       },
       include: drawInclude,
     });
+  });
+}
+
+/**
+ * Unlocks the roulette for one draw. Purely a flag: the current assignments stay
+ * readable until the next successful draw replaces them. If this lands just after
+ * another manager's draw commits, the party simply stays unlocked — a state the page
+ * shows, and one any manager may set, because unlocking never touches assignments.
+ */
+export async function unlockRoulette(partyId: string): Promise<void> {
+  await prisma.party.update({
+    where: { id: partyId },
+    data: { rouletteUnlocked: true },
   });
 }
 

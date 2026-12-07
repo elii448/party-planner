@@ -8,6 +8,7 @@ import {
   getMyAssignment,
   listMyDraws,
   runDraw,
+  unlockRoulette,
 } from "@/server/draw";
 
 import { resetDatabase } from "./db";
@@ -62,6 +63,7 @@ async function setupPartyWithPending() {
 describe("runDraw", () => {
   it("covers active members only and gives everyone somebody else", async () => {
     const { host, guest, pending, party } = await setupPartyWithPending();
+    await unlockRoulette(party.id);
 
     const draw = await runDraw(party.id, host.id);
     expect(draw.assignments).toHaveLength(2);
@@ -74,20 +76,28 @@ describe("runDraw", () => {
     expect(byGiver.has(pending.id)).toBe(false);
   });
 
-  it("needs at least two members", async () => {
+  it("needs at least two members before it consumes the unlock", async () => {
     const host = await createTestUser();
     const party = await createParty(
       { name: "Solo", details: "", visibility: "PRIVATE", joinPolicy: "OPEN" },
       host.id,
     );
+    await unlockRoulette(party.id);
+
     await expect(runDraw(party.id, host.id)).rejects.toMatchObject({
       code: "NEEDS_TWO_MEMBERS",
     });
+    await expect(
+      prisma.party.findUniqueOrThrow({ where: { id: party.id } }),
+    ).resolves.toMatchObject({ rouletteUnlocked: true });
+    await expect(prisma.draw.count({ where: { partyId: party.id } })).resolves.toBe(0);
   });
 
   it("replaces an earlier draw instead of stacking assignments", async () => {
     const { host, guest, party } = await setupPartyWithPending();
+    await unlockRoulette(party.id);
     const first = await runDraw(party.id, host.id);
+    await unlockRoulette(party.id);
     const second = await runDraw(party.id, guest.id);
 
     expect(second.id).not.toBe(first.id);
@@ -100,9 +110,89 @@ describe("runDraw", () => {
   });
 });
 
+describe("roulette lock", () => {
+  it("starts locked", async () => {
+    const host = await createTestUser();
+    const party = await createParty(
+      { name: "Gift Party", details: "", visibility: "PRIVATE", joinPolicy: "OPEN" },
+      host.id,
+    );
+
+    expect(party.rouletteUnlocked).toBe(false);
+  });
+
+  it("unlocks on request and ignores a second unlock", async () => {
+    const { party } = await setupPartyWithPending();
+
+    await unlockRoulette(party.id);
+    await unlockRoulette(party.id);
+
+    await expect(
+      prisma.party.findUniqueOrThrow({ where: { id: party.id } }),
+    ).resolves.toMatchObject({ rouletteUnlocked: true });
+  });
+
+  it("refuses to run the draw while the roulette is locked", async () => {
+    const { host, party } = await setupPartyWithPending();
+
+    await expect(runDraw(party.id, host.id)).rejects.toMatchObject({
+      code: "ROULETTE_LOCKED",
+    });
+    await expect(prisma.draw.count({ where: { partyId: party.id } })).resolves.toBe(0);
+  });
+
+  it("locks the roulette again after a draw", async () => {
+    const { host, party } = await setupPartyWithPending();
+    await unlockRoulette(party.id);
+
+    await runDraw(party.id, host.id);
+
+    await expect(
+      prisma.party.findUniqueOrThrow({ where: { id: party.id } }),
+    ).resolves.toMatchObject({ rouletteUnlocked: false });
+    await expect(runDraw(party.id, host.id)).rejects.toMatchObject({
+      code: "ROULETTE_LOCKED",
+    });
+    await expect(prisma.draw.count({ where: { partyId: party.id } })).resolves.toBe(1);
+  });
+
+  it("unlocking keeps the current draw until a new one replaces it", async () => {
+    const { host, guest, party } = await setupPartyWithPending();
+    await unlockRoulette(party.id);
+    const first = await runDraw(party.id, host.id);
+
+    await unlockRoulette(party.id);
+
+    const stillThere = await getDrawSummary(party.id);
+    expect(stillThere?.id).toBe(first.id);
+    expect(stillThere?._count.assignments).toBe(2);
+
+    await runDraw(party.id, guest.id);
+    await expect(prisma.draw.count({ where: { partyId: party.id } })).resolves.toBe(1);
+  });
+
+  it("allows exactly one draw per unlock when two run at once", async () => {
+    const { host, guest, party } = await setupPartyWithPending();
+    await unlockRoulette(party.id);
+
+    const results = await Promise.allSettled([
+      runDraw(party.id, host.id),
+      runDraw(party.id, guest.id),
+    ]);
+
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.find((result) => result.status === "rejected");
+    expect((rejected as PromiseRejectedResult | undefined)?.reason).toMatchObject({
+      code: "ROULETTE_LOCKED",
+    });
+    await expect(prisma.draw.count({ where: { partyId: party.id } })).resolves.toBe(1);
+  });
+});
+
 describe("assignment privacy", () => {
   it("shows each member only their own receiver", async () => {
     const { host, guest, pending, party } = await setupPartyWithPending();
+    await unlockRoulette(party.id);
     await runDraw(party.id, host.id);
 
     const hostAssignment = await getMyAssignment(party.id, host.id);
@@ -121,6 +211,7 @@ describe("assignment privacy", () => {
 
   it("lists only draws the member participates in", async () => {
     const { host, guest, pending, party } = await setupPartyWithPending();
+    await unlockRoulette(party.id);
     await runDraw(party.id, host.id);
 
     const hostDraws = await listMyDraws(host.id);
