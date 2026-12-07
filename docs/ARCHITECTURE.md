@@ -72,14 +72,17 @@ src/components/*      Presentational components; ui.tsx is the design system
 1. `(app)/layout.tsx` runs `requireUser()` (no `next`) → reads the cookie, resolves
    the session, or `redirect('/login')`. A page's own `requireUser(path)` can add
    `?next=`, but the layout guard answers first for signed-out visitors.
-2. The page awaits `params` (Next 15: they are Promises), then calls
+2. On a soft navigation the `(app)` loading boundary, `src/app/(app)/loading.tsx`,
+   streams `PageSkeleton` while the page segment resolves; the shell (header, bottom nav,
+   tour) is not unmounted.
+3. The page awaits `params` (Next 15: they are Promises), then calls
    `requireUser('/parties/<id>')`.
-3. `getPartyMembership(id, user.id)` loads the membership **and** the party with its
+4. `getPartyMembership(id, user.id)` loads the membership **and** the party with its
    organizer name.
-4. `membership.status === "PENDING"` → render the "waiting for approval" card and stop.
+5. `membership.status === "PENDING"` → render the "waiting for approval" card and stop.
    `null` → `notFound()` (404, never 403 — this is what keeps private names private).
-5. `listPartyMembers` / `listPendingRequests` (managers only) run in parallel.
-6. JSX renders. No client data fetching; a refresh is a new RSC render.
+6. `listPartyMembers` / `listPendingRequests` (managers only) run in parallel.
+7. JSX renders. No client data fetching; a refresh is a new RSC render.
 
 ### 2. A mutation (POST, Server Action)
 
@@ -295,6 +298,15 @@ which is correct, because it is a bug.
 the action calls `revalidatePath` for every route that shows the changed data, then
 redirects. When adding a write, ask: *which pages show this?* and invalidate each one.
 `revalidatePath("/parties")` plus the specific party is the usual pair.
+
+The `(app)` loading boundary only helps a soft navigation. A cold first hop into `(app)`
+has no shell yet: the layout's own `requireUser`, theme and tour awaits happen before
+anything can paint, so that first paint is still whatever the server sends.
+
+Because the shell is already streaming when a page throws `notFound()`, the response is
+**HTTP 200 with the not-found page** rather than a 404. The guarantee that matters is that
+it stays indistinguishable from a party that does not exist — same status, same page —
+and never 403; `e2e/parties.spec.ts` asserts exactly that.
 
 **Rate limiting.** `src/server/rate-limit.ts`, in-memory: 10 sign-in failures per
 `username+IP` per 5 minutes, and 5 reset requests per `email+IP` per 15 minutes.
