@@ -49,6 +49,50 @@ pnpm db:deploy && pnpm db:seed
 pnpm dev
 ```
 
+### Postgres: a native cluster, no Docker
+
+This distro has **no Docker**; Postgres is the Ubuntu package, installed once and enabled
+in systemd so it comes back after a reboot or `wsl --shutdown`. A fresh WSL image has
+**no Postgres and no `psql` at all**, and `pnpm dev` then dies on the first request with
+`Can't reach database server at 127.0.0.1:5432` (`PrismaClientInitializationError` from
+`src/server/auth.ts`), even though Next itself prints `✓ Ready`.
+
+```bash
+sudo apt-get update && sudo apt-get install -y postgresql postgresql-client
+sudo systemctl enable --now postgresql          # systemd is PID 1 here, so this works
+sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'party';"
+for db in party_planner party_planner_test party_planner_e2e party_planner_smoke; do
+  sudo -u postgres createdb "$db"
+done
+pg_isready -h 127.0.0.1 -p 5432                 # -> accepting connections
+```
+
+Two details that are easy to get wrong:
+
+- The app connects over **TCP** to `127.0.0.1:5432`, and this cluster's `pg_hba.conf` maps
+  that to `scram-sha-256`. A freshly installed `postgres` role has **no password**, so set
+  it to `party` to match `.env`; peer auth over the Unix socket does not help the app.
+- All four databases must exist before the harnesses run (`prisma migrate deploy` creates
+  tables, never the database).
+
+The idempotent version of that block is `.dev/pg-setup.sh` (gitignored local tooling);
+re-run it any time the cluster is down:
+
+```bash
+wsl.exe -u root -e bash /home/popoy/projects/party-planner/.dev/pg-setup.sh
+```
+
+`wsl.exe -u root` needs no sudo password, which is how an agent session starts the cluster
+without an interactive prompt. Verified here with PostgreSQL 18.6 on Ubuntu 26.04.
+
+**Superseded: the userspace cluster.** `.dev/pg.sh` starts a no-root cluster from
+`~/.local/pg/data`. Its `pg_ctl` child dies on every `wsl --shutdown`, so after a reboot
+the port is closed and `pnpm dev` fails again; that is what happened before the system
+package was installed. Its data directory is left untouched — the system cluster owns
+`:5432` now, so do not run `pg.sh start` (the port is already in use). To read the old
+data, stop the service first (`sudo systemctl stop postgresql`), then
+`.dev/pg.sh start`.
+
 ## The debug map (`.vscode/`)
 
 Open the folder as a **Remote-WSL** window (the existing window already is one), so the
@@ -253,6 +297,7 @@ There is no logging library; do not add one for a debugging session.
 | Chromium: `error while loading shared libraries: libnss3.so` (or similar) | Missing libs for the Playwright build | Run through `.dev/wsl-run.sh`; re-run `.dev/chromium-libs.sh` if the cache was wiped |
 | `EADDRINUSE :3000` | Another dev server (often an old background job) | `ss -ltn \| grep :3000`, then kill that PID; or use `--port 3001` |
 | `EADDRINUSE :3100` during E2E | Leftover Playwright server; `reuseExistingServer` masks it in dev | Kill it and rerun; CI never reuses |
+| `Can't reach database server at 127.0.0.1:5432` (dev prints `✓ Ready` first) | No Postgres: not installed, or the cluster is not running | `pg_isready -h 127.0.0.1`; `sudo systemctl start postgresql`, or `.dev/pg-setup.sh` |
 | Prisma `P2021` / "table does not exist" | That database has no migrations yet | `DATABASE_URL=postgresql://… pnpm db:deploy` against it |
 | Prisma: unknown field/argument after a schema change | Client not regenerated | `pnpm db:generate` (or restart `db:migrate`) |
 | "Too many attempts. Try again in a few minutes." | Login rate limit: 10 failures per username+IP per 5 min, in memory | Restart the dev server (clears it) or `resetRateLimit` in a test |

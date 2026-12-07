@@ -60,6 +60,9 @@ model Party {
   inviteToken    String   @unique
   confirmedDate  String? // 'YYYY-MM-DD'
   confirmedPlace String?
+  // Starts false: a manager must unlock the roulette before the gift draw can run,
+  // and a completed draw sets it back to false.
+  rouletteUnlocked Boolean @default(false)
   organizerId    String
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt

@@ -22,7 +22,7 @@ Legend: **RSC** = React Server Component, **CC** = client component (`"use clien
 | `/parties/[id]/polls` | `.../polls/page.tsx` | `requireActiveParty` | Active poll list, create link (managers) |
 | `/parties/[id]/polls/new` | `.../polls/new/page.tsx` | `requirePartyManager` | Create date/place/other poll (`?type=` preselects) |
 | `/parties/[id]/polls/[pollId]` | `.../polls/[pollId]/page.tsx` | `requireActiveParty` | Vote, live results, close/tie/reopen |
-| `/parties/[id]/roulette` | `.../roulette/page.tsx` | `requireActiveParty` | Run draw (managers), see own assignment |
+| `/parties/[id]/roulette` | `.../roulette/page.tsx` | `requireActiveParty` | Starts locked; unlock + run draw (managers), see own assignment |
 | `/parties/[id]/members` | `.../members/page.tsx` | `requirePartyManager` | Approve/decline/roles |
 | `/parties/[id]/settings` | `.../settings/page.tsx` | `requirePartyLead` | Name, details, visibility, join policy |
 | `/join/[token]` | `src/app/(app)/join/[token]/page.tsx` | `requireUser` | Invite landing; join button |
@@ -59,7 +59,8 @@ the `pp_theme` cookie); global styles: `src/app/globals.css` (Tailwind import, t
 | `closePollAction` | `.../polls.ts:110` | `requirePartyManager` | `closePoll` |
 | `reopenDatePollAction` | `.../polls.ts:127` | `requirePartyManager` | `reopenDatePoll` |
 | `confirmOptionAction` | `.../polls.ts:146` | `requirePartyManager` | `confirmOption` |
-| `runDrawAction` | `.../draw.ts:11` | `requirePartyManager` | `runDraw` |
+| `runDrawAction` | `.../draw.ts:11` | `requirePartyManager` | `runDraw`; `ROULETTE_LOCKED` → `?error=roulette_locked` |
+| `unlockRouletteAction` | `.../draw.ts:43` | `requirePartyManager` | `unlockRoulette` |
 | `beginTourAction` | `.../tour.ts:23` | `getCurrentUser` | `beginTour` |
 | `setTourStepAction` | `.../tour.ts:31` | `getCurrentUser` | `setTourStep` |
 | `dismissTourAction` | `.../tour.ts:39` | `getCurrentUser` | `dismissTour` |
@@ -84,7 +85,7 @@ beyond its `ActionState`.
 | `src/server/theme.ts` | `getTheme` | `cache()`d `pp_theme` cookie read, shared by the root layout and `generateViewport`; deliberate request-API exception |
 | `src/server/parties.ts` | `newInviteToken`, `createParty`, `updateParty`, `joinByInviteToken`, `requestToJoinPublicParty`, `approveMembership`, `declineMembership`, `setMemberRole`, `countPendingRequests` | Membership lifecycle |
 | `src/server/polls.ts` | `listPolls`, `getPoll`, `findDatePoll`, `findOpenPlacePoll`, `createPoll`, `addOption`, `castVote`, `summarizePoll`, `findUserVote`, `closePoll`, `reopenDatePoll`, `confirmOption` | Active-poll queries, tallies, and the two transactions |
-| `src/server/draw.ts` | `derangeIds`, `runDraw`, `getDrawSummary`, `getMyAssignment`, `listMyDraws` | `derangeIds` is pure and unit-tested |
+| `src/server/draw.ts` | `derangeIds`, `runDraw`, `unlockRoulette`, `getDrawSummary`, `getMyAssignment`, `listMyDraws` | `derangeIds` is pure and unit-tested; `runDraw` claims the one unlock in its transaction |
 | `src/server/calendar.ts` | `listConfirmedDates` | Confirmed dates across active memberships |
 | `src/server/errors.ts` | `DomainError` | Rule violation, safe to show the user |
 | `src/server/rate-limit.ts` | `rateLimit`, `resetRateLimit`, `resetAllRateLimits`, `rateLimitEntryCount` | In-memory, single process, bounded map |
@@ -143,6 +144,7 @@ beyond its `ActionState`.
 | Change what a date looks like | `src/lib/format.ts` `formatPartyDate` (never change the stored `YYYY-MM-DD` format) |
 | Add a poll type | `POLL_TYPES` in `src/lib/enums.ts` → `pollTitle`/`optionLabel` in `src/lib/labels.ts` → option rendering/validation → poll form UI → tests |
 | Touch the draw algorithm | `derangeIds` in `src/server/draw.ts` + `test/draw.test.ts` |
+| Change the draw lifecycle (lock, unlock, redraw) | `runDraw`/`unlockRoulette` in `src/server/draw.ts` + `src/server/actions/draw.ts` (both `requirePartyManager`) + `test/draw.test.ts` + `e2e/draw.spec.ts` |
 | Change auth/session behaviour | `src/server/auth.ts` + `src/server/actions/auth.ts` + `test/auth.test.ts`; cookie flags are security-sensitive |
 | Change account details (name, username, email) | `src/server/account.ts` + `src/server/actions/account.ts` + `test/account.test.ts`; username and email are unique columns |
 | Change the styling of a primitive | `src/components/ui.tsx` for the primitive; colours come from the `--pp-*` tokens in `src/app/globals.css` |
@@ -158,7 +160,7 @@ beyond its `ActionState`.
 | `test/auth.test.ts` | functional | bcrypt hashing, session issue/resolve/expire/revoke |
 | `test/account.test.ts` | functional | full-name rule, username/email uniqueness, `null` email, unchanged, P2002 race |
 | `test/calendar.test.ts` | unit + functional | month grid math, `listConfirmedDates` |
-| `test/draw.test.ts` | unit + functional | derangement properties, replace-on-rerun, assignment privacy |
+| `test/draw.test.ts` | unit + functional | derangement properties, lock lifecycle (starts locked, one draw per unlock, re-lock), replace-on-rerun, assignment privacy |
 | `test/parties.test.ts` | functional | create, join policies, approval, roles, lists |
 | `test/polls.test.ts` | unit + functional | option parsing, one-date-poll rule, voting, closing, ties, adding options |
 | `test/rate-limit.test.ts` | unit | window, reset, entry cap |
@@ -173,7 +175,7 @@ beyond its `ActionState`.
 | `e2e/account.spec.ts` | E2E | full name, username (then sign-in with it), email change/clear, taken username, validation |
 | `e2e/parties.spec.ts` | E2E | private invite-only join; public approval flow |
 | `e2e/polls.spec.ts` | E2E | row-created date/place polls, active-only list, revote/repoll, tie pick |
-| `e2e/draw.spec.ts` | E2E | organizer draws, member sees only own assignment |
+| `e2e/draw.spec.ts` | E2E | locked start, unlock → draw → re-lock, stale run refused, late joiner notice, member sees only own assignment |
 | `e2e/calendar.spec.ts` | E2E | confirmed date on calendar; reopen unpins it |
 | `e2e/theme.spec.ts` | E2E | server-rendered `data-theme`, JS-disabled first paint, switch + cookie persistence, three palettes, 390 px header |
 | `e2e/password-reset.spec.ts` | E2E | enumeration-safe request, emailed link round trip, sign-out everywhere, single use |

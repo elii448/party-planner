@@ -64,8 +64,10 @@ yarn). Ports: 5432 Postgres · 3000 dev · 3100 E2E · 3200 smoke · 5555 Studio
    **in one transaction**, a tie stays open until the organizer picks.
 4. Reopening a date poll deletes its votes, clears `confirmedDate`, bumps `round`; the
    confirmed place is untouched.
-5. The draw covers every ACTIVE member, never self-assigns, needs ≥2 members, replaces
-   the previous draw atomically; a member can read **only their own** assignment.
+5. The roulette is **locked by default**: one manager unlock permits exactly one draw,
+   which re-locks. The draw covers every ACTIVE member, never self-assigns, needs ≥2
+   members, replaces the previous draw atomically; a member can read **only their own**
+   assignment.
 6. `(partyId, userId)` is unique; join races on P2002 are read back, not surfaced.
 7. **Dates are `YYYY-MM-DD` strings**, never timestamps; no time-zone conversion anywhere.
 8. Passwords: bcrypt cost 12, never stored or returned in plaintext. Sessions are opaque

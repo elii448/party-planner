@@ -127,7 +127,7 @@ async function main() {
     },
   });
 
-  // A gift draw over the three members.
+  // A gift draw over the three members. Like any finished draw, it leaves the roulette locked.
   await prisma.draw.create({
     data: {
       partyId: party.id,

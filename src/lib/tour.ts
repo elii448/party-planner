@@ -107,7 +107,7 @@ export const TOUR_STEPS: readonly TourStepDefinition[] = [
   {
     id: "roulette",
     title: "The gift draw",
-    body: "The organizer runs the draw over every active member, and each person sees only the name they are buying for. Running it again replaces everyone's assignment. Your draws are also collected under Roulettes.",
+    body: "The organizer unlocks the roulette once everyone has joined, then runs the draw over every active member. Each person sees only the name they are buying for. A run locks it again, so a new draw needs a fresh unlock and replaces everyone's assignment. Your draws are also collected under Roulettes.",
     explainer:
       "The gift draw runs from inside a party. Once you are in one, this screen shows the name you are buying for — and nobody else's.",
     href: "/parties/:partyId/roulette",

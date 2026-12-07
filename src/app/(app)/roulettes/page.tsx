@@ -49,7 +49,7 @@ export default async function RoulettesPage() {
                   </p>
                 ) : (
                   <p className="mt-2 text-sm text-ink-subtle">
-                    You joined after this draw — ask the organizer to run it again.
+                    You joined after this draw — ask the organizer to unlock the roulette and run it again.
                   </p>
                 )}
               </Link>

@@ -126,7 +126,8 @@ match the surrounding file.
 | Create / vote / add option | `polls.createPoll`, `castVote`, `addOption` | `Poll`, `PollOption`, `Vote` |
 | Close poll | `polls.closePoll` → `confirmWinner` | **transaction**: `Poll` + `Party.confirmedDate/Place` |
 | Reopen date poll | `polls.reopenDatePoll` | **transaction**: delete `Vote`s, `Poll` round/status, clear `Party.confirmedDate` |
-| Draw | `draw.runDraw` | **transaction**: delete old `Draw`+`DrawAssignment`, create new |
+| Draw | `draw.runDraw` | **transaction**: claim `Party.rouletteUnlocked`, delete old `Draw`+`DrawAssignment`, create new (re-locks) |
+| Unlock roulette | `draw.unlockRoulette` | `Party.rouletteUnlocked = true`; draws are untouched |
 | Password change | `actions/auth.ts` | `User.passwordHash` + revoke other `Session`s |
 | Name / username / email | `account.ts` (`updateFullName`, `updateIdentity`) | `User` row; an email change also retires outstanding reset links and notices the previous address; a uniqueness race is re-read per field |
 | Password reset | `password-reset.ts` | **transaction**: `User.passwordHash`, delete every `Session`, delete the used token |
@@ -185,8 +186,11 @@ even if the UI looks fine.
 4. **Confirming a date or place is transactional** with closing the poll.
 5. **Reopening a date poll unpins the confirmed date** and deletes its votes; the
    confirmed *place* is untouched.
-6. **The draw covers every ACTIVE member, nobody draws themselves, and it needs at
-   least two members.** Re-running deletes the old draw in the same transaction.
+6. **A roulette starts locked; one unlock permits exactly one draw.** `runDraw` claims
+   the unlock with a conditional update, covers every ACTIVE member, nobody draws
+   themselves, it needs at least two members, and the old draw is deleted in the same
+   transaction — so a successful draw re-locks. Unlocking only flips the flag: the
+   current assignment stays readable until a new draw replaces it.
 7. **A member can read only their own assignment.** `getDrawSummary` deliberately
    returns counts, not receivers.
 8. **`(partyId, userId)` is unique**; the P2002 race on join is caught and re-read
