@@ -22,13 +22,33 @@ test("a private party is joined through the invite link only", async ({
   const partyUrl = page.url();
   const partyPath = new URL(partyUrl).pathname;
 
-  // A stranger cannot open the party at all, and sees no name.
+  // A stranger cannot open the party at all, and sees no name. The `(app)`
+  // loading boundary streams the shell before the page resolves, so `notFound()`
+  // can no longer set the HTTP status. What must hold is that the answer is
+  // indistinguishable from a party that does not exist — and never 403.
   const strangerContext = await browser.newContext({ baseURL: E2E_BASE_URL });
   const strangerPage = await strangerContext.newPage();
   await signUp(strangerPage, { prefix: "stranger", fullName: "Stranger Person" });
-  const response = await strangerPage.goto(partyPath);
-  expect(response?.status()).toBe(404);
+
+  const privateParty = await strangerPage.goto(partyPath);
   await expect(strangerPage.getByText("Page not found")).toBeVisible();
+  // Nothing about the party may survive anywhere in the answer — not the name,
+  // not the details, not the document title, and not on a nested route either.
+  await expect(strangerPage.getByText(partyName)).toHaveCount(0);
+  await expect(strangerPage.getByText("Backyard, bring a chair")).toHaveCount(0);
+  expect(await strangerPage.title()).not.toContain(partyName);
+
+  for (const path of ["/polls", "/settings"]) {
+    await strangerPage.goto(`${partyPath}${path}`);
+    await expect(strangerPage.getByText("Page not found")).toBeVisible();
+    await expect(strangerPage.getByText(partyName)).toHaveCount(0);
+  }
+
+  const missingParty = await strangerPage.goto("/parties/doesnotexist123");
+  await expect(strangerPage.getByText("Page not found")).toBeVisible();
+
+  expect(privateParty?.status()).toBe(missingParty?.status());
+  expect(privateParty?.status()).not.toBe(403);
   await strangerContext.close();
 
   // A guest joins with the link.

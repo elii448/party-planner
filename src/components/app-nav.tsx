@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { LinkPending } from "@/components/link-pending";
 import { cn } from "@/components/ui";
 
 type Item = {
@@ -110,12 +111,13 @@ export function AppNav() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-medium transition",
+                  "relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-medium transition",
                   active
                     ? "text-brand-text"
                     : "text-ink-subtle hover:text-ink",
                 )}
               >
+                <LinkPending />
                 <Icon className="h-6 w-6" />
                 <span>{label}</span>
               </Link>

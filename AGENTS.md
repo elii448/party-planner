@@ -30,8 +30,8 @@ yarn). Ports: 5432 Postgres · 3000 dev · 3100 E2E · 3200 smoke · 5555 Studio
 | Dev server | `pnpm dev` (http://localhost:3000) |
 | Debug server | `pnpm dev:debug`, then attach to **:9230** (app code); :9229 is the CLI process |
 | Types / lint | `pnpm typecheck` · `pnpm lint` |
-| Functional + unit tests | `pnpm test` (113 tests, ~10 s, throwaway Postgres) |
-| End-to-end | `pnpm test:e2e` (20 tests in 7 specs, ~2 min, port 3100, mobile 390×844) |
+| Functional + unit tests | `pnpm test` (212 tests, ~13 s, throwaway Postgres) |
+| End-to-end | `pnpm test:e2e` (32 tests in 10 specs, ~2 min, port 3100, mobile 390×844) |
 | Smoke (fresh seeded server) | `pnpm smoke` (15 checks, ~45 s, port 3200) |
 | Breakpoint, no editor | `pnpm debug --break src/server/auth.ts:109 --url /login` (starts the inspector itself) |
 | One E2E spec | `pnpm exec playwright test e2e/polls.spec.ts --headed` |
@@ -51,13 +51,17 @@ yarn). Ports: 5432 Postgres · 3000 dev · 3100 E2E · 3200 smoke · 5555 Studio
 - **Pure logic:** `src/lib/` — enums, zod schemas, date formatting, calendar math,
   ActionState helpers. Cheap to unit test; keep it free of React/Prisma/next imports.
 - **UI:** primitives in `src/components/ui.tsx`; `"use client"` only for
-  `useActionState`/`useFormStatus`/`usePathname` and, deliberately, `theme-switch.tsx`
-  (`useState` + a cookie the browser must write).
+  `useActionState`/`useFormStatus`/`usePathname`/`useLinkStatus` and, deliberately,
+  `theme-switch.tsx` (`useState` + a cookie the browser must write). `useLinkStatus` puts a
+  pending bar inside each bottom-nav and poll-card `<Link>` (`components/link-pending.tsx`).
 - **No middleware and no API routes.** Each page and each action guards itself.
 
 ## Invariants — break one and it is a bug
 
-1. Non-members and pending members get **404, never 403** (`requireActiveParty`).
+1. Non-members get the **not-found page, never 403** (`requireActiveParty`); pending members
+   see only the waiting-for-approval card. The `(app)` loading boundary streams before the
+   page resolves, so the answer may carry HTTP 200; it must stay identical to the answer
+   for a party that does not exist.
 2. One **date** poll per party (partial unique index + service pre-check); place/other
    polls are unlimited.
 3. Closing a poll: zero votes is refused, a unique top wins and is confirmed on the party

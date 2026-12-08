@@ -29,7 +29,7 @@ There is no Prettier config; formatting is by hand, matching surrounding code.
 ## 3. Functional and unit tests (Vitest)
 
 ```bash
-pnpm test                       # whole suite: 18 files, 150 tests
+pnpm test                       # whole suite: 21 files, 212 tests
 pnpm test:watch                 # watch mode
 pnpm exec vitest run test/polls.test.ts          # one file
 pnpm exec vitest run -t "reopen"                 # by test name
@@ -38,8 +38,12 @@ pnpm exec vitest run test/polls.test.ts -t "tie" # one test
 
 **How it is wired** (`vitest.config.mts`, `test/`):
 
-- `environment: "node"` — no jsdom, no React rendering. These are service and pure-logic
-  tests, not component tests.
+- `environment: "node"` — no jsdom and no DOM. Most suites are service and pure-logic
+  tests; the component suites (`test/loading.test.ts`, `test/link-pending.test.ts`) render
+  server components to a string with `renderToStaticMarkup` from `react-dom/server` and
+  assert on the markup, which needs no document. `@vitejs/plugin-react` is wired into
+  `vitest.config.mts` because `tsconfig.json` keeps `jsx: "preserve"` for Next — without
+  it Vitest cannot import a `.tsx` module at all.
 - `test/theme.test.ts` is the pattern for a pure test that needs no database: it imports
   `src/lib/theme.ts` and reads `src/app/globals.css`. One of its cases statically scans
   `src` for raw palette utilities, so a missed colour token fails `pnpm test`.
@@ -91,7 +95,7 @@ Rules of thumb:
 ## 4. End-to-end tests (Playwright)
 
 ```bash
-pnpm test:e2e                        # all 8 specs (25 tests), serial, ~2 min
+pnpm test:e2e                        # all 10 specs (32 tests), serial, ~2 min
 pnpm exec playwright test e2e/polls.spec.ts        # one file
 pnpm exec playwright test -g "tie"                 # by title
 pnpm exec playwright test --headed                 # watch it happen
@@ -132,6 +136,13 @@ PWDEBUG=1 pnpm exec playwright test -g "date poll" # inspector + pauses
 - Selectors are role/label based (`getByRole("button", { name: "Join party" })`,
   `getByLabel("Date 1")`). Prefer these; use `.first()` when a label legitimately appears
   twice, and `#invite-link` is the one id contract.
+
+**The pending bar spec** (`e2e/loading.spec.ts`). The streamed skeleton cannot be caught
+from Playwright: in dev Next disables prefetch, so the loading boundary is a one-frame
+flash. The optimistic pending bar is deterministic instead — `page.route(/[?&]_rsc=/)`
+holds the RSC payload, the click on "Calendar" leaves the navigation pending, and
+`[data-pending="true"]` must be visible before the route is released. The skeleton markup
+itself is proven in `test/loading.test.ts`.
 
 **Writing a spec**: one test = one user-visible story, with comments as beats ("a guest
 joins", "the organizer closes the poll"). Assert on what the user sees, not on the DB.

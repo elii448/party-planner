@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PrimaryLink } from "@/components/link-button";
+import { LinkPending } from "@/components/link-pending";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { canManageParty, type PartyRole } from "@/lib/enums";
 import { pollTitle } from "@/lib/labels";
@@ -37,8 +38,9 @@ export default async function PollsPage({ params }: PageProps) {
       <li key={poll.id}>
         <Link
           href={`/parties/${id}/polls/${poll.id}`}
-          className="block rounded-2xl border border-line bg-surface p-4 shadow-xs transition hover:border-brand-soft-line hover:shadow-sm"
+          className="relative block rounded-2xl border border-line bg-surface p-4 shadow-xs transition hover:border-brand-soft-line hover:shadow-sm"
         >
+          <LinkPending />
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="truncate font-semibold text-ink">

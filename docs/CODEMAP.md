@@ -36,6 +36,10 @@ Route groups: `(auth)` adds no chrome, `(app)` adds `requireUser` + header + bot
 the `pp_theme` cookie); global styles: `src/app/globals.css` (Tailwind import, the three
 `--pp-*` token blocks, and the `@theme inline` colour mapping).
 
+The `(app)` segment has a loading boundary: `src/app/(app)/loading.tsx` streams
+`PageSkeleton` from `src/components/skeleton.tsx` while a soft navigation's page segment
+resolves. The `(app)` layout — header, bottom nav, tour — stays mounted.
+
 ## Server Actions — every write in the app
 
 | Action | File:line | Guard | Service calls |
@@ -114,9 +118,11 @@ beyond its `ActionState`.
 | File | Kind | Purpose |
 | --- | --- | --- |
 | `src/components/ui.tsx` | RSC primitives | `cn`, `inputClass` (base + exactly one border variant: normal or error), `labelClass`, `primaryButtonClass`, `secondaryButtonClass`, `dangerButtonClass`, `smallButtonClass`, `iconButtonClass`, `cardClass`, `Field`, `TextareaField`, `RadioGroup`, `FormMessage`, `Card` (`tone`: `surface`, `brand`, `success`), `PageHeader`, `Badge`, `EmptyState`, `Notice`, `DefinitionRow` |
+| `src/components/skeleton.tsx` | RSC | `Skeleton` placeholder block + `PageSkeleton`: one `role="status"` announcing "Loading page", every visual block inside an `aria-hidden` wrapper; token utilities, no client code |
+| `src/components/link-pending.tsx` | CC | `PendingBar` (decorative, `data-pending` contract) + `LinkPending` (`useLinkStatus`); rendered inside a `relative` `<Link>` in the bottom nav and the poll card |
 | `src/components/theme-switch.tsx` | CC | Three-way colour-theme radio group (light / medium / dark); sets `data-theme` and the `pp_theme` cookie, no server round trip |
 | `src/components/submit-button.tsx` | CC | `SubmitButton` — `useFormStatus` pending state; `inline` variant for card forms |
-| `src/components/app-nav.tsx` | CC | Fixed bottom nav: Parties / Calendar / Roulettes / Account |
+| `src/components/app-nav.tsx` | CC | Fixed bottom nav: Parties / Calendar / Roulettes / Account; each link hosts `LinkPending` |
 | `src/components/link-button.tsx` | RSC | `PrimaryLink`, `SecondaryLink` (link styled as a button) |
 | `src/components/invite-link.tsx` | CC | Read-only invite URL + copy button (`#invite-link` id is used by E2E) |
 | `src/app/(app)/**/*-form.tsx` | CC | `CreatePartyForm`, `PollForm`, `AddOptionForm`, `SettingsForm`, `LoginForm`, `SignUpForm`, `PasswordForm` — each wraps a SA in `useActionState` |
@@ -166,6 +172,8 @@ beyond its `ActionState`.
 | `test/rate-limit.test.ts` | unit | window, reset, entry cap |
 | `test/reopen.test.ts` | functional | reopen clears votes/unpins date, place untouched |
 | `test/theme.test.ts` | unit | cookie allow-list/serialisation, token parity and contrast, source scan for raw palette utilities |
+| `test/loading.test.ts` | unit | `PageSkeleton` markup (one status region, one `sr-only` announcement, token classes, reduced motion, generic copy) + source scans for the route file and the pending wiring |
+| `test/link-pending.test.ts` | unit | `PendingBar` both states: decorative, `data-pending`, pulse while pending, `opacity-0` when idle |
 | `test/password-reset.test.ts` | functional | email column: stored, many nulls, unique |
 | `test/reset-flow.test.ts` | functional | hashed at rest, single use, expiry, revoke-all, unknown-address no-op |
 | `test/mail.test.ts` | unit | outbox line shape, production refusal, SMTP config guard, email-changed notice |
@@ -179,6 +187,7 @@ beyond its `ActionState`.
 | `e2e/calendar.spec.ts` | E2E | confirmed date on calendar; reopen unpins it |
 | `e2e/theme.spec.ts` | E2E | server-rendered `data-theme`, JS-disabled first paint, switch + cookie persistence, three palettes, 390 px header |
 | `e2e/password-reset.spec.ts` | E2E | enumeration-safe request, emailed link round trip, sign-out everywhere, single use |
+| `e2e/loading.spec.ts` | E2E | soft navigation with the RSC payload held: `[data-pending="true"]` visible, then Calendar |
 | `e2e/outbox.ts` | support | reads the dev server's mail outbox; the E2E inbox |
 | `e2e/helpers.ts` | support | `signUp` (closes the auto-opened tour unless `keepTour`), `createParty`, `uniqueUsername`, `E2E_BASE_URL` |
 | `test/tour.test.ts` | unit | Step ids, gating, explainer fallback, start index, clamping |
@@ -199,7 +208,7 @@ beyond its `ActionState`.
 - **Imports**: always the `@/` alias, grouped Node → external → `@/lib|components|server`,
   blank line between groups (see any file).
 - **Server vs client**: default is server. Add `"use client"` only for hooks
-  (`useActionState`, `useFormStatus`, `usePathname`) or browser APIs. Never fetch data in
+  (`useActionState`, `useFormStatus`, `usePathname`, `useLinkStatus`) or browser APIs. Never fetch data in
   a client component.
 - **Typing**: `strict` is on. Prisma "enums" are `string`; cast with the `PartyRole` /
   `PollType` types from `lib/enums.ts` at the boundary. Prefer `satisfies Prisma.XInclude`
